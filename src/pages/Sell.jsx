@@ -332,186 +332,214 @@ function Checkout({ open, inline, onClose, lines, total: gross, onAdd, onClear, 
 
   const quick = [...new Set([total, 20, 50, 100, 200, 500, 1000].filter((v) => v >= total))].slice(0, 5)
 
+  const itemCount = lines.reduce((s, l) => s + l.qty, 0)
+  const label = (t) => <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-brand-900/45">{t}</p>
+
   const footer = (
-        <div className="space-y-2 pb-2">
-          {redeem > 0 && (
-            <div className="flex items-center justify-between text-sm text-brand-900/70">
-              <span>
-                {peso(gross)} − {redeem} reward {redeem === 1 ? 'point' : 'points'}
-              </span>
-              <span className="font-semibold text-emerald-700">−{peso(redeem)}</span>
-            </div>
-          )}
-          <div className="flex items-center justify-between">
-            <span className="text-brand-900/70">Total</span>
-            <span className="text-2xl font-semibold text-brand-900">{peso(total)}</span>
+    <div className="space-y-3 pb-2">
+      <div className="space-y-1.5 rounded-2xl bg-brand-50 p-3.5 ring-1 ring-brand-200">
+        <div className="flex justify-between text-sm text-brand-900/65">
+          <span>Subtotal · {itemCount} {itemCount === 1 ? 'item' : 'items'}</span>
+          <span className="tabular-nums">{peso(gross)}</span>
+        </div>
+        {redeem > 0 && (
+          <div className="flex justify-between text-sm text-emerald-700">
+            <span>Reward points ({redeem})</span>
+            <span className="tabular-nums">−{peso(redeem)}</span>
           </div>
-          {cashNum >= total && (
+        )}
+        <div className="flex items-end justify-between border-t border-dashed border-brand-300 pt-2">
+          <span className="font-semibold text-brand-900">Total</span>
+          <span className="text-3xl font-bold tabular-nums tracking-tight text-brand-900">{peso(total)}</span>
+        </div>
+        {lines.length > 0 &&
+          (cashNum >= total ? (
             <div className="flex items-center justify-between rounded-xl bg-emerald-50 px-3 py-2">
-              <span className="font-semibold text-emerald-800">Change (sukli)</span>
-              <span className="text-2xl font-semibold text-emerald-700">{peso(change)}</span>
+              <span className="text-sm font-semibold text-emerald-800">Change (sukli)</span>
+              <span className="text-xl font-bold tabular-nums text-emerald-700">{peso(change)}</span>
             </div>
-          )}
-          {cashNum < total && (
+          ) : (
             <p className="rounded-xl bg-red-50 px-3 py-2 text-sm font-medium text-red-700">
               Cash is short by {peso(total - cashNum)}
             </p>
-          )}
-          <Button
-            size="lg"
-            variant="success"
-            className="w-full"
-            disabled={!canConfirm || checking || cardPending}
-            onClick={() =>
-              onConfirm({
-                payment: 'cash',
-                cashReceived: cashNum,
-                reward: card ? { card, redeem } : null,
-              })
-            }
-          >
-            <Icon name="check" /> Complete sale
-          </Button>
-        </div>
+          ))}
+      </div>
+      <Button
+        size="lg"
+        variant="success"
+        className="w-full justify-between rounded-2xl py-4 text-base"
+        disabled={!canConfirm || checking || cardPending}
+        onClick={() =>
+          onConfirm({
+            payment: 'cash',
+            cashReceived: cashNum,
+            reward: card ? { card, redeem } : null,
+          })
+        }
+      >
+        <span className="flex items-center gap-2">
+          <Icon name="check" /> Complete sale
+        </span>
+        <span className="tabular-nums">{peso(total)}</span>
+      </Button>
+    </div>
   )
 
   const body = (
-    <>
-      <div className="space-y-2">
+    <div className="space-y-5">
+      <section className="space-y-2">
+        <div className="flex items-center justify-between">
+          {label(`Order · ${itemCount} ${itemCount === 1 ? 'item' : 'items'}`)}
+          <button onClick={onClear} className="flex items-center gap-1 rounded-full px-2 py-1 text-xs font-semibold text-red-600 hover:bg-red-50">
+            <Icon name="trash" size={14} /> Clear
+          </button>
+        </div>
         {lines.map(({ product, qty }) => (
-          <div key={product.id} className="flex items-center gap-2 rounded-xl bg-brand-50 p-2">
-            <ProductImage product={product} iconSize={20} className="h-10 w-10 shrink-0 rounded-lg" />
+          <div key={product.id} className="flex items-center gap-3 rounded-2xl bg-brand-50 p-2.5 ring-1 ring-brand-200/70">
+            <ProductImage product={product} iconSize={22} className="h-14 w-14 shrink-0 rounded-xl" />
             <div className="min-w-0 flex-1">
-              <p className="truncate font-semibold text-brand-900">{product.name}</p>
-              <p className="text-xs text-brand-900/60">
-                {peso(product.price)} × {qty} = <b>{peso(product.price * qty)}</b>
-              </p>
+              <p className="truncate font-semibold leading-tight text-brand-900">{product.name}</p>
+              <p className="mt-0.5 text-xs text-brand-900/55">{peso(product.price)} each</p>
+              <div className="mt-1.5 inline-flex items-center rounded-full bg-brand-100 ring-1 ring-brand-200">
+                <button
+                  onClick={() => onAdd(product, -1)}
+                  className={cx('rounded-full p-1.5', qty === 1 ? 'text-red-600' : 'text-brand-900')}
+                  aria-label={qty === 1 ? `Remove ${product.name}` : 'One less'}
+                >
+                  <Icon name={qty === 1 ? 'trash' : 'minus'} size={15} />
+                </button>
+                <span className="min-w-7 text-center text-sm font-bold tabular-nums">{qty}</span>
+                <button onClick={() => onAdd(product, 1)} className="rounded-full p-1.5 text-brand-700" aria-label="One more">
+                  <Icon name="plus" size={15} />
+                </button>
+              </div>
             </div>
-            <button
-              onClick={() => onAdd(product, -1)}
-              className="rounded-lg bg-surface p-2 text-brand-700 ring-1 ring-brand-200"
-              aria-label="Less"
-            >
-              <Icon name="minus" size={16} />
-            </button>
-            <span className="w-7 text-center font-semibold">{qty}</span>
-            <button
-              onClick={() => onAdd(product, 1)}
-              className="rounded-lg bg-surface p-2 text-brand-700 ring-1 ring-brand-200"
-              aria-label="More"
-            >
-              <Icon name="plus" size={16} />
-            </button>
+            <span className="self-start pt-0.5 font-bold tabular-nums text-brand-900">{peso(product.price * qty)}</span>
           </div>
         ))}
-        <button onClick={onClear} className="text-sm font-medium text-red-600">
-          Clear cart
-        </button>
-      </div>
+      </section>
 
-        <div className="mt-5 space-y-2">
-          <Field label="Reward card (optional)">
-            <div className="flex gap-2">
-              <Input
-                placeholder="XXXX-XXXX-XXXX"
-                autoCapitalize="characters"
-                autoComplete="off"
-                value={code}
-                onChange={(e) => {
-                  setCode(e.target.value)
-                  setCardError('')
-                }}
-                onKeyDown={(e) => e.key === 'Enter' && checkCard()}
-              />
-              <Button variant="secondary" onClick={() => setScanning(true)} disabled={checking} aria-label="Scan card barcode">
-                <Icon name="camera" />
-              </Button>
-              <Button variant="secondary" onClick={() => checkCard()} disabled={checking || !code.trim()}>
-                {checking ? 'Checking…' : 'Check'}
-              </Button>
-            </div>
-          </Field>
-          <BarcodeScanner
-            open={scanning}
-            onClose={() => setScanning(false)}
-            onCode={(value) => {
-              setScanning(false)
-              setCode(formatRewardCode(cleanRewardCode(value)))
-              checkCard(value)
-            }}
-          />
-          {cardError && <p className="text-sm font-medium text-red-700">{cardError}</p>}
-          {cardBlocked && (
-            <p className="text-xs text-brand-900/60">Clear the code to finish the sale without a card.</p>
-          )}
-          {cardPending && !cardError && !checking && (
-            <p className="text-sm text-brand-900/60">Tap Check to load this card before completing the sale.</p>
-          )}
-          {card && !cardPending && (
-            <div className="space-y-2 rounded-xl bg-brand-50 p-3 text-sm text-brand-900 ring-1 ring-brand-200">
-              <div className="flex items-center justify-between">
-                <span className="font-semibold">Card {formatRewardCode(card.code)}</span>
-                <span>
-                  <b className="text-lg">{card.points || 0}</b> {card.points === 1 ? 'point' : 'points'}
-                </span>
+      <section className="space-y-2">
+        {label('Reward card')}
+            <Field label="Card code">
+              <div className="flex gap-2">
+                <Input
+                  placeholder="XXXX-XXXX-XXXX"
+                  autoCapitalize="characters"
+                  autoComplete="off"
+                  value={code}
+                  onChange={(e) => {
+                    setCode(e.target.value)
+                    setCardError('')
+                  }}
+                  onKeyDown={(e) => e.key === 'Enter' && checkCard()}
+                />
+                <Button variant="secondary" onClick={() => setScanning(true)} disabled={checking} aria-label="Scan card barcode">
+                  <Icon name="camera" />
+                </Button>
+                <Button variant="secondary" onClick={() => checkCard()} disabled={checking || !code.trim()}>
+                  {checking ? 'Checking…' : 'Check'}
+                </Button>
               </div>
-              <p className="text-brand-900/70">
-                {peso(card.carry || 0)} saved toward the next point.{' '}
-                This sale earns <b>{willEarn}</b> {willEarn === 1 ? 'point' : 'points'}.
-              </p>
-              <Field label="Points to use (1 point = ₱1 off)">
-                <div className="flex items-center gap-2">
-                  <Input
-                    type="number"
-                    inputMode="numeric"
-                    min="0"
-                    max={maxUse}
-                    placeholder={maxUse > 0 ? `0 – ${maxUse}` : 'No points yet'}
-                    value={use}
-                    disabled={maxUse === 0}
-                    onChange={(e) => setUse(e.target.value)}
-                  />
-                  <Button variant="secondary" disabled={maxUse === 0} onClick={() => setUse(String(maxUse))}>
-                    Use all
-                  </Button>
-                </div>
-              </Field>
-              {maxUse === 0 && (
-                <p className="text-xs text-brand-900/60">This card has no points to use yet. Every ₱100 paid earns 1 point.</p>
-              )}
-              {Number(use) > maxUse && <p className="text-xs text-red-700">Only {maxUse} points can be used here.</p>}
-            </div>
-          )}
-          <Field label="Cash received">
-            <Input
-              type="number"
-              inputMode="decimal"
-              placeholder={total.toFixed(2)}
-              value={cash}
-              onChange={(e) => setCash(e.target.value)}
+            </Field>
+            <BarcodeScanner
+              open={scanning}
+              onClose={() => setScanning(false)}
+              onCode={(value) => {
+                setScanning(false)
+                setCode(formatRewardCode(cleanRewardCode(value)))
+                checkCard(value)
+              }}
             />
-          </Field>
-          <div className="flex flex-wrap gap-2">
-            {quick.map((v, i) => (
+            {cardError && <p className="text-sm font-medium text-red-700">{cardError}</p>}
+            {cardBlocked && (
+              <p className="text-xs text-brand-900/60">Clear the code to finish the sale without a card.</p>
+            )}
+            {cardPending && !cardError && !checking && (
+              <p className="text-sm text-brand-900/60">Tap Check to load this card before completing the sale.</p>
+            )}
+            {card && !cardPending && (
+              <div className="space-y-2 rounded-xl bg-brand-50 p-3 text-sm text-brand-900 ring-1 ring-brand-200">
+                <div className="flex items-center justify-between">
+                  <span className="font-semibold">Card {formatRewardCode(card.code)}</span>
+                  <span>
+                    <b className="text-lg">{card.points || 0}</b> {card.points === 1 ? 'point' : 'points'}
+                  </span>
+                </div>
+                <p className="text-brand-900/70">
+                  {peso(card.carry || 0)} saved toward the next point.{' '}
+                  This sale earns <b>{willEarn}</b> {willEarn === 1 ? 'point' : 'points'}.
+                </p>
+                <Field label="Points to use (1 point = ₱1 off)">
+                  <div className="flex items-center gap-2">
+                    <Input
+                      type="number"
+                      inputMode="numeric"
+                      min="0"
+                      max={maxUse}
+                      placeholder={maxUse > 0 ? `0 – ${maxUse}` : 'No points yet'}
+                      value={use}
+                      disabled={maxUse === 0}
+                      onChange={(e) => setUse(e.target.value)}
+                    />
+                    <Button variant="secondary" disabled={maxUse === 0} onClick={() => setUse(String(maxUse))}>
+                      Use all
+                    </Button>
+                  </div>
+                </Field>
+                {maxUse === 0 && (
+                  <p className="text-xs text-brand-900/60">This card has no points to use yet. Every ₱100 paid earns 1 point.</p>
+                )}
+                {Number(use) > maxUse && <p className="text-xs text-red-700">Only {maxUse} points can be used here.</p>}
+              </div>
+            )}
+      </section>
+
+      <section className="space-y-2">
+        {label('Cash received')}
+        <div className="relative">
+          <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-lg font-semibold text-brand-900/40">₱</span>
+          <Input
+            type="number"
+            inputMode="decimal"
+            className="field pl-9 text-lg font-semibold tabular-nums"
+            placeholder={total.toFixed(2)}
+            value={cash}
+            onChange={(e) => setCash(e.target.value)}
+            aria-label="Cash received"
+          />
+        </div>
+        <div className="grid grid-cols-3 gap-2">
+          {quick.map((v, i) => {
+            const on = cash !== '' && Number(cash) === v
+            return (
               <button
                 key={v}
                 onClick={() => setCash(String(v))}
-                className="rounded-full bg-surface px-3 py-1.5 text-sm font-semibold text-brand-800 ring-1 ring-brand-200"
+                className={cx(
+                  'rounded-xl py-2.5 text-sm font-semibold tabular-nums ring-1 transition-colors',
+                  on ? 'bg-tint-100 text-brand-700 ring-brand-700' : 'bg-surface text-brand-900 ring-brand-200 hover:bg-brand-100',
+                )}
               >
                 {i === 0 && v === total ? 'Exact' : peso(v).replace('.00', '')}
               </button>
-            ))}
-          </div>
+            )
+          })}
         </div>
-    </>
+      </section>
+    </div>
   )
 
   if (inline) {
     return (
-      <aside className="sticky top-[57px] flex h-[calc(100dvh-57px)] lg:top-0 lg:h-dvh w-[380px] shrink-0 flex-col border-l border-brand-200/70 bg-surface xl:w-[420px]">
+      <aside className="sticky top-[57px] m-3 flex h-[calc(100dvh-57px)] w-[380px] shrink-0 flex-col overflow-hidden rounded-[28px] bg-surface shadow-lg ring-1 ring-brand-200/70 lg:top-3 lg:h-[calc(100dvh-24px)] xl:w-[420px]">
         <div className="flex items-center justify-between px-5 pb-2 pt-4">
           <h2 className="text-lg font-semibold tracking-tight">Current sale</h2>
-          {lines.length > 0 && <span className="text-sm text-brand-900/50">{lines.reduce((s, l) => s + l.qty, 0)} items</span>}
+          {lines.length > 0 && (
+            <span className="rounded-full bg-tint-100 px-2.5 py-0.5 text-xs font-bold text-brand-700">
+              {lines.reduce((s, l) => s + l.qty, 0)}
+            </span>
+          )}
         </div>
         <div className="flex-1 overflow-y-auto px-5 py-2">
           {lines.length ? (
