@@ -2,7 +2,7 @@ rules_version = '2';
 
 // JacqueNgel POS — access rules
 //   owner   : full access
-//   cashier : sell, record utang payments, add customers, view stock
+//   cashier : sell, use reward cards, view stock
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -82,21 +82,23 @@ service cloud.firestore {
       allow create: if isStaff()
         && request.resource.data.cashierUid == request.auth.uid
         && request.resource.data.total is number
-        && request.resource.data.voided == false;
+        && request.resource.data.total >= 0
+        && request.resource.data.payment == 'cash'
+        && request.resource.data.get('creditAmount', 0) == 0
+        && request.resource.data.voided == false
+        && (request.resource.data.get('rewardCode', null) == null
+            || getAfter(/databases/$(database)/documents/rewards/$(request.resource.data.rewardCode)).data.get('lastSaleId', '') == id);
       allow update: if isOwner();   // voiding
       allow delete: if false;
     }
 
+    // Utang was removed; customer records are no longer used.
     match /customers/{id} {
-      allow read, create: if isStaff();
-      allow update: if isOwner()
-        || (isStaff() && changedOnly(['balance', 'updatedAt', 'lastActivity']));
-      allow delete: if isOwner();
-
+      allow read, delete: if isOwner();
+      allow create, update: if false;
       match /ledger/{entry} {
-        allow read: if isStaff();
-        allow create: if isStaff() && request.resource.data.by == request.auth.uid;
-        allow update, delete: if false;
+        allow read: if isOwner();
+        allow create, update, delete: if false;
       }
     }
 
@@ -108,16 +110,39 @@ service cloud.firestore {
         && request.resource.data.carry >= 0 && request.resource.data.carry < 100
         && request.resource.data.active is bool;
     }
+    function near(a, b) { return a - b < 0.01 && b - a < 0.01; }
+    // A card's points may only change together with a new sale on that card,
+    // and only by what that sale earned (₱100 = 1 point) and used.
+    function saleMovesPoints(code) {
+      let next = request.resource.data;
+      let saleId = next.get('lastSaleId', '');
+      let salePath = /databases/$(database)/documents/sales/$(saleId);
+      let sale = getAfter(salePath).data;
+      return isStaff()
+        && resource.data.get('active', true) == true
+        && changedOnly(['points', 'carry', 'totalSpent', 'visits', 'updatedAt', 'lastSaleId'])
+        && saleId is string && saleId != ''
+        && !exists(salePath) && existsAfter(salePath)
+        && sale.get('rewardCode', '') == code
+        && sale.cashierUid == request.auth.uid
+        && sale.rewardRedeemed is int && sale.rewardRedeemed >= 0
+        && sale.rewardRedeemed <= resource.data.points
+        && near(sale.rewardCarryBefore, resource.data.carry)
+        && sale.rewardEarned == math.floor((resource.data.carry + sale.total) / 100)
+        && near(next.carry, resource.data.carry + sale.total - sale.rewardEarned * 100)
+        && next.carry >= 0 && next.carry < 100
+        && next.points == resource.data.points + sale.rewardEarned - sale.rewardRedeemed
+        && near(next.totalSpent, resource.data.get('totalSpent', 0) + sale.total)
+        && next.visits == resource.data.get('visits', 0) + 1;
+    }
     match /rewards/{code} {
       allow read: if isStaff();
       allow create: if isOwner() && cardShapeOk()
         && request.resource.data.code == code
         && request.resource.data.points == 0;
-      // Sales may only move points on an active card; the owner may also switch it on or off.
-      allow update: if (isOwner() && cardShapeOk())
-        || (isStaff() && resource.data.get('active', true) == true
-            && changedOnly(['points', 'carry', 'totalSpent', 'visits', 'updatedAt'])
-            && request.resource.data.carry >= 0 && request.resource.data.carry < 100);
+      // The owner may switch a card on or off (and fix it if needed). Anyone else
+      // may only change points as part of a sale saved in the same batch.
+      allow update: if (isOwner() && cardShapeOk()) || saleMovesPoints(code);
       allow delete: if isOwner();
 
       match /history/{entry} {

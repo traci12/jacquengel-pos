@@ -89,7 +89,7 @@ const who = (session) => ({
   byName: session.profile.name || session.user.email,
 })
 
-export function createSale({ cart, payment, cashReceived, customer, paidNow, reward, session }) {
+export function createSale({ cart, cashReceived, reward, session }) {
   const batch = writeBatch(db)
   const saleRef = doc(collection(db, 'sales'))
 
@@ -109,50 +109,7 @@ export function createSale({ cart, payment, cashReceived, customer, paidNow, rew
   const total = r2(gross - redeemed)
   const costTotal = r2(items.reduce((s, i) => s + i.cost * i.qty, 0))
 
-  let creditAmount = 0
-  let customerId = null
-  let customerName = null
-  let paid = total
-  let change = 0
-
-  if (payment === 'utang') {
-    paid = Math.min(r2(paidNow || 0), total)
-    creditAmount = r2(total - paid)
-  } else {
-    change = r2((cashReceived || total) - total)
-  }
-
-  if (payment === 'utang' && creditAmount > 0) {
-    const customerRef = customer.id ? doc(db, 'customers', customer.id) : doc(collection(db, 'customers'))
-    customerId = customerRef.id
-    customerName = customer.name.trim()
-    if (customer.id) {
-      batch.update(customerRef, {
-        balance: increment(creditAmount),
-        updatedAt: serverTimestamp(),
-        lastActivity: serverTimestamp(),
-      })
-    } else {
-      batch.set(customerRef, {
-        name: customerName,
-        nameLower: customerName.toLowerCase(),
-        phone: customer.phone || '',
-        balance: creditAmount,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-        lastActivity: serverTimestamp(),
-      })
-    }
-    batch.set(doc(collection(customerRef, 'ledger')), {
-      type: 'credit',
-      amount: creditAmount,
-      saleId: saleRef.id,
-      note: items.map((i) => `${i.qty}× ${i.name}`).join(', ').slice(0, 300),
-      ...who(session),
-      createdAt: serverTimestamp(),
-      clientAt: Date.now(),
-    })
-  }
+  const change = r2((cashReceived || total) - total)
 
   let rewardFields = {}
   if (reward) {
@@ -168,6 +125,7 @@ export function createSale({ cart, payment, cashReceived, customer, paidNow, rew
       carry: carryAfter,
       totalSpent: increment(total),
       visits: increment(1),
+      lastSaleId: saleRef.id,
       updatedAt: serverTimestamp(),
     })
     batch.set(doc(collection(cardRef, 'history')), {
@@ -201,13 +159,10 @@ export function createSale({ cart, payment, cashReceived, customer, paidNow, rew
     total,
     costTotal,
     profit: r2(total - costTotal),
-    payment,
-    cashReceived: payment === 'cash' ? r2(cashReceived || total) : r2(paid),
+    payment: 'cash',
+    cashReceived: r2(cashReceived || total),
     change,
-    paid: r2(paid),
-    creditAmount,
-    customerId,
-    customerName,
+    paid: total,
     cashierUid: session.user.uid,
     cashierName: session.profile.name || session.user.email,
     day: dayKey(),
@@ -246,19 +201,6 @@ export async function voidSale({ sale, productIds, session, reason }) {
       updatedAt: serverTimestamp(),
     })
   }
-  if (sale.creditAmount > 0 && sale.customerId) {
-    const cRef = doc(db, 'customers', sale.customerId)
-    batch.update(cRef, { balance: increment(-sale.creditAmount), updatedAt: serverTimestamp() })
-    batch.set(doc(collection(cRef, 'ledger')), {
-      type: 'void',
-      amount: sale.creditAmount,
-      saleId: sale.id,
-      note: `Sale voided${reason ? `: ${reason}` : ''}`,
-      ...who(session),
-      createdAt: serverTimestamp(),
-      clientAt: Date.now(),
-    })
-  }
   if (card) {
     const cardRef = doc(db, 'rewards', sale.rewardCode)
     const earned = sale.rewardEarned || 0
@@ -285,25 +227,6 @@ export async function voidSale({ sale, productIds, session, reason }) {
       clientAt: Date.now(),
     })
   }
-  return batch.commit()
-}
-
-export function recordPayment({ customer, amount, note, session }) {
-  const batch = writeBatch(db)
-  const cRef = doc(db, 'customers', customer.id)
-  batch.update(cRef, {
-    balance: increment(-r2(amount)),
-    updatedAt: serverTimestamp(),
-    lastActivity: serverTimestamp(),
-  })
-  batch.set(doc(collection(cRef, 'ledger')), {
-    type: 'payment',
-    amount: r2(amount),
-    note: note || '',
-    ...who(session),
-    createdAt: serverTimestamp(),
-    clientAt: Date.now(),
-  })
   return batch.commit()
 }
 
