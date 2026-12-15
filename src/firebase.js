@@ -1,4 +1,5 @@
 import { initializeApp } from 'firebase/app'
+import { ReCaptchaEnterpriseProvider, initializeAppCheck } from 'firebase/app-check'
 import { getAuth, initializeAuth, inMemoryPersistence } from 'firebase/auth'
 import {
   initializeFirestore,
@@ -18,6 +19,14 @@ export const firebaseConfig = {
 }
 
 export const app = initializeApp(firebaseConfig)
+
+// App Check: proves requests come from this app on our own site, not from a
+// script using the public config above. Firebase can then be set to refuse
+// anything without a valid App Check token.
+export const appCheck = initializeAppCheck(app, {
+  provider: new ReCaptchaEnterpriseProvider('6LfAV0guAAAAAKRJxBGmbaxLGWWYEGrY8pxu9ASx'),
+  isTokenAutoRefreshEnabled: true,
+})
 export const auth = getAuth(app)
 
 // Offline-first: data is cached on the phone, and sales made without signal
