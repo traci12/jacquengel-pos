@@ -20,10 +20,8 @@ const MENU = [
   ['Fruit Milk', 'Blueberry Milk', 70, 'cup'],
   ['Fruit Milk', 'Mango Milk', 70, 'cup'],
 
-  ['Iced Tea', 'Classic Black Tea', 50, 'cup'],
-  ['Iced Tea', 'Classic Thai Tea', 50, 'cup'],
-  ['Iced Tea', 'Classic Green Tea', 50, 'cup'],
-  ['Iced Tea', 'Calamansi Iced Tea', 55, 'cup'],
+  ['Iced Tea', 'Classic Iced Tea', 50, 'cup'],
+  ['Iced Tea', 'Iced Milk Tea', 55, 'cup'],
   ['Iced Tea', 'Honey Calamansi Iced Tea', 60, 'cup'],
 
   ['Fruit Soda', 'Strawberry Soda 8 oz', 40, 'cup'],
