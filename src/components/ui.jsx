@@ -284,3 +284,84 @@ export function ProductImage({ product, className, iconSize = 36 }) {
 }
 
 export { cx }
+
+/* ─── Category picker (Sell and Menu Items) ──────────────────────────────── */
+
+/**
+ * Scrollable row of category cards: a photo from the category, its name and
+ * how many items it has. `categories` excludes "All", which is always first.
+ */
+export function CategoryBar({ categories, items, active, onChange, allLabel = 'All' }) {
+  const info = new Map()
+  for (const p of items) {
+    const c = p.category || 'Others'
+    const cur = info.get(c) || { count: 0, sample: null }
+    cur.count += 1
+    if (!cur.sample || (!cur.sample.image && p.image)) cur.sample = p
+    info.set(c, cur)
+  }
+  const tile = (key, label, count, thumb) => {
+    const on = active === key
+    return (
+      <button
+        key={key}
+        onClick={() => onChange(key)}
+        aria-pressed={on}
+        className={cx(
+          'group flex w-[84px] shrink-0 flex-col items-center gap-1.5 rounded-2xl px-1.5 pb-2 pt-2.5 text-center transition-colors',
+          on ? 'bg-tint-100 ring-2 ring-brand-700' : 'bg-surface ring-1 ring-brand-200 hover:bg-brand-100',
+        )}
+      >
+        <span
+          className={cx(
+            'flex h-12 w-12 items-center justify-center overflow-hidden rounded-full ring-2',
+            on ? 'ring-brand-700' : 'ring-brand-200',
+          )}
+        >
+          {thumb}
+        </span>
+        <span className={cx('line-clamp-2 text-[12px] font-semibold leading-tight', on ? 'text-brand-700' : 'text-brand-900')}>
+          {label}
+        </span>
+        <span className={cx('text-[11px] leading-none', on ? 'text-brand-700/80' : 'text-brand-900/45')}>
+          {count} {count === 1 ? 'item' : 'items'}
+        </span>
+      </button>
+    )
+  }
+  return (
+    <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 py-1">
+      {tile(
+        'All',
+        allLabel,
+        items.length,
+        <span className="flex h-full w-full items-center justify-center bg-brand-100 text-brand-700">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z" />
+          </svg>
+        </span>,
+      )}
+      {categories.map((c) => {
+        const i = info.get(c) || { count: 0, sample: null }
+        return tile(
+          c,
+          c,
+          i.count,
+          i.sample ? <ProductImage product={i.sample} iconSize={22} className="h-full w-full" /> : null,
+        )
+      })}
+    </div>
+  )
+}
+
+/** Heading for a category section in a list or grid. */
+export function CategoryHeading({ name, count, className }) {
+  return (
+    <div className={cx('flex items-center gap-3', className)}>
+      <span className="h-5 w-1 rounded-full bg-brand-700" />
+      <h3 className="text-base font-semibold tracking-tight text-brand-900">{name}</h3>
+      <span className="rounded-full bg-brand-100 px-2 py-0.5 text-xs font-medium text-brand-900/60">{count}</span>
+      <span className="h-px flex-1 bg-brand-200" />
+    </div>
+  )
+}

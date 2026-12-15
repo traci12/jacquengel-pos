@@ -4,9 +4,19 @@ import { PESOS_PER_POINT, cleanRewardCode, createSale, formatRewardCode, getRewa
 import { useMedia, WIDE } from '../lib/useMedia'
 import { byMenuOrder, peso, r2, shortId, fmtDateTime, tracksStock } from '../lib/format'
 import BarcodeScanner from '../components/BarcodeScanner'
-import { Button, Empty, Field, Icon, Input, Modal, ProductImage, SearchBox, cx, useToast } from '../components/ui'
+import { Button, CategoryBar, CategoryHeading, Empty, Field, Icon, Input, Modal, ProductImage, SearchBox, cx, useToast } from '../components/ui'
 
 const CART_KEY = 'cart:v1'
+
+/** [[category, items], …] in menu order. */
+function groupByCategory(items) {
+  const m = new Map()
+  for (const p of items) {
+    const c = p.category || 'Others'
+    m.set(c, [...(m.get(c) || []), p])
+  }
+  return [...m.entries()].sort((a, b) => byMenuOrder(a[0], b[0]))
+}
 
 export default function Sell({ products }) {
   const session = useSession()
@@ -97,13 +107,13 @@ export default function Sell({ products }) {
           placeholder="Search menu…"
         />
         {categories.length > 2 && (
-          <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4">
-            {categories.map((c) => (
-              <button key={c} onClick={() => setCategory(c)} aria-pressed={activeCategory === c} className="chip">
-                {c}
-              </button>
-            ))}
-          </div>
+          <CategoryBar
+            categories={categories.slice(1)}
+            items={list}
+            active={activeCategory}
+            onChange={setCategory}
+            allLabel="All menu"
+          />
         )}
       </div>
 
@@ -118,11 +128,16 @@ export default function Sell({ products }) {
           {count > 0 && (
             <p className="px-4 pb-1 text-xs text-brand-900/50">Tap to add · press and hold to remove from cart</p>
           )}
-          <div className="grid grid-cols-2 gap-2.5 px-4 pt-1 sm:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
-            {shown.map((p) => (
-              <ProductTile key={p.id} p={p} inCart={cart[p.id] || 0} onAdd={() => add(p)} onRemove={() => remove(p)} />
-            ))}
-          </div>
+          {(activeCategory === 'All' ? groupByCategory(shown) : [[activeCategory, shown]]).map(([cat, items]) => (
+            <section key={cat} className="px-4 pb-3 pt-2">
+              <CategoryHeading name={cat} count={items.length} className="mb-2.5" />
+              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
+                {items.map((p) => (
+                  <ProductTile key={p.id} p={p} inCart={cart[p.id] || 0} onAdd={() => add(p)} onRemove={() => remove(p)} />
+                ))}
+              </div>
+            </section>
+          ))}
         </>
       )}
 

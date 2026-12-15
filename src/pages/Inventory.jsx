@@ -8,6 +8,8 @@ import { photoToSquare } from '../lib/image'
 import { CATEGORY_SUGGESTIONS, byMenuOrder, fmtDateTime, peso, r2, tracksStock } from '../lib/format'
 import {
   Badge,
+  CategoryBar,
+  CategoryHeading,
   Button,
   Empty,
   Field,
@@ -75,6 +77,14 @@ export default function Inventory({ products }) {
     () => [...new Set([...list.map((p) => p.category).filter(Boolean), ...CATEGORY_SUGGESTIONS])],
     [list],
   )
+  const groupedShown = useMemo(() => {
+    const m = new Map()
+    for (const p of shown) {
+      const c = p.category || 'Others'
+      m.set(c, [...(m.get(c) || []), p])
+    }
+    return [...m.entries()].sort((a, b) => byMenuOrder(a[0], b[0]))
+  }, [shown])
 
   return (
     <div className="space-y-3 px-4 pt-3 lg:mx-auto lg:max-w-4xl lg:px-6 lg:pt-5">
@@ -122,13 +132,7 @@ export default function Inventory({ products }) {
       </div>
       )}
       {catList.length > 1 && (
-        <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4">
-          {['All', ...catList].map((c) => (
-            <button key={c} onClick={() => setCategory(c)} aria-pressed={activeCategory === c} className="chip">
-              {c === 'All' ? 'All categories' : c}
-            </button>
-          ))}
-        </div>
+        <CategoryBar categories={catList} items={bizList} active={activeCategory} onChange={setCategory} allLabel="All items" />
       )}
 
       {bizList.length === 0 ? (
@@ -149,8 +153,12 @@ export default function Inventory({ products }) {
       ) : shown.length === 0 ? (
         <Empty icon="search" title="Nothing here" />
       ) : (
-        <div className="divide-y divide-brand-200/60 overflow-hidden rounded-2xl bg-surface ring-1 ring-brand-200/70">
-          {shown.map((p) => (
+        <div className="space-y-4">
+          {groupedShown.map(([cat, items]) => (
+            <section key={cat}>
+              <CategoryHeading name={cat} count={items.length} className="mb-2" />
+            <div className="divide-y divide-brand-200/60 overflow-hidden rounded-2xl bg-surface ring-1 ring-brand-200/70">
+              {items.map((p) => (
             <button
               key={p.id}
               onClick={() => isOwner && setEditing(p)}
@@ -160,7 +168,7 @@ export default function Inventory({ products }) {
               <div className="min-w-0 flex-1">
                 <p className="truncate font-semibold text-brand-900">{p.name}</p>
                 <p className="truncate text-xs text-brand-900/55">
-                  {`${p.category || 'Others'}, ${peso(p.price)}`}
+                  {peso(p.price)}
                   {isOwner && !!p.cost && `, cost ${peso(p.cost)}`}
                   {isOwner && !p.cost && <span className="text-amber-700">, no cost yet</span>}
                 </p>
@@ -174,6 +182,9 @@ export default function Inventory({ products }) {
               )}
               {isOwner && <Icon name="chevron" size={16} className="text-brand-300" />}
             </button>
+          ))}
+        </div>
+            </section>
           ))}
         </div>
       )}
