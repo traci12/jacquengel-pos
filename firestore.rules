@@ -100,15 +100,24 @@ service cloud.firestore {
       }
     }
 
-    // Reward cards, keyed by the code printed on the card. No owner details are kept.
+    // Reward cards, keyed by the code printed on the card. Only the owner makes
+    // cards; a code that was never generated here does not exist and can't be used.
+    function cardShapeOk() {
+      return request.resource.data.points is number
+        && request.resource.data.carry is number
+        && request.resource.data.carry >= 0 && request.resource.data.carry < 100
+        && request.resource.data.active is bool;
+    }
     match /rewards/{code} {
       allow read: if isStaff();
-      allow create, update: if isStaff()
-        && request.resource.data.keys().hasOnly(['code', 'points', 'carry', 'totalSpent', 'visits', 'createdAt', 'updatedAt'])
+      allow create: if isOwner() && cardShapeOk()
         && request.resource.data.code == code
-        && request.resource.data.points is number
-        && request.resource.data.carry is number
-        && request.resource.data.carry >= 0 && request.resource.data.carry < 100;
+        && request.resource.data.points == 0;
+      // Sales may only move points on an active card; the owner may also switch it on or off.
+      allow update: if (isOwner() && cardShapeOk())
+        || (isStaff() && resource.data.get('active', true) == true
+            && changedOnly(['points', 'carry', 'totalSpent', 'visits', 'updatedAt'])
+            && request.resource.data.carry >= 0 && request.resource.data.carry < 100);
       allow delete: if isOwner();
 
       match /history/{entry} {

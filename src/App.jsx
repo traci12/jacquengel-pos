@@ -10,6 +10,7 @@ import AuthAction from './pages/AuthAction'
 import Sell from './pages/Sell'
 import Inventory from './pages/Inventory'
 import Reports from './pages/Reports'
+import Cards from './pages/Cards'
 import Settings from './pages/Settings'
 
 function useOnline() {
@@ -131,6 +132,7 @@ function Shell({ user, profile }) {
         { id: 'sell', label: 'Sell', icon: 'cart' },
         { id: 'inventory', label: 'Inventory', icon: 'box' },
         isOwner && { id: 'reports', label: 'Reports', icon: 'chart' },
+        isOwner && { id: 'cards', label: 'Cards', icon: 'wallet' },
         { id: 'settings', label: isOwner ? 'Settings' : 'Account', icon: 'cog' },
       ].filter(Boolean),
     [isOwner],
@@ -166,6 +168,7 @@ function Shell({ user, profile }) {
           {tab === 'sell' && <Sell products={products} />}
           {tab === 'inventory' && <Inventory products={products} />}
           {tab === 'reports' && isOwner && <Reports products={products.data || []} />}
+          {tab === 'cards' && isOwner && <Cards />}
           {tab === 'settings' && <Settings />}
         </main>
 

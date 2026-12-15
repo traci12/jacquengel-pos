@@ -11,13 +11,55 @@ import { dayKey, r2, tracksStock } from './format'
 /** Reward cards: every ₱100 paid earns 1 point; 1 point = ₱1 off. */
 export const PESOS_PER_POINT = 100
 
-/** Cleans a typed or scanned card code: no spaces, uppercase. */
-export const cleanRewardCode = (code) => (code || '').toUpperCase().replace(/[^A-Z0-9-]/g, '')
+/** Cleans a typed or scanned card code: letters and digits only, uppercase. */
+export const cleanRewardCode = (code) => (code || '').toUpperCase().replace(/[^A-Z0-9]/g, '')
 
-/** Reads a card; a code never seen before is a new, empty card. */
+/** Shows a stored code the way it is printed: JN-7KQ4-M2XP. */
+export const formatRewardCode = (code) =>
+  code && code.length === 10 && code.startsWith('JN') ? `JN-${code.slice(2, 6)}-${code.slice(6)}` : code || ''
+
+/** Reads a card; null when no card with that code was ever generated. */
 export async function getRewardCard(code) {
   const snap = await getDoc(doc(db, 'rewards', code))
-  return snap.exists() ? { code, isNew: false, ...snap.data() } : { code, isNew: true, points: 0, carry: 0 }
+  return snap.exists() ? { code, ...snap.data() } : null
+}
+
+// No 0/O or 1/I, so codes are easy to read off a card.
+const CODE_CHARS = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ'
+const randomCode = () => {
+  const bytes = crypto.getRandomValues(new Uint8Array(8))
+  return 'JN' + Array.from(bytes, (b) => CODE_CHARS[b % CODE_CHARS.length]).join('')
+}
+
+/** Makes `count` new, active cards. `existing` is the set of codes already used. */
+export async function generateRewardCards({ count, label, existing, session }) {
+  const batch = writeBatch(db)
+  const codes = []
+  while (codes.length < count) {
+    const c = randomCode()
+    if (existing.has(c) || codes.includes(c)) continue
+    codes.push(c)
+    batch.set(doc(db, 'rewards', c), {
+      code: c,
+      label: (label || '').trim().slice(0, 60),
+      active: true,
+      points: 0,
+      carry: 0,
+      totalSpent: 0,
+      visits: 0,
+      createdBy: session.user.uid,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    })
+  }
+  await batch.commit()
+  return codes
+}
+
+export function setRewardCardActive({ code, active }) {
+  const batch = writeBatch(db)
+  batch.update(doc(db, 'rewards', code), { active, updatedAt: serverTimestamp() })
+  return batch.commit()
 }
 
 const who = (session) => ({
@@ -99,19 +141,13 @@ export function createSale({ cart, payment, cashReceived, customer, paidNow, rew
     const carryAfter = r2(pool - earned * PESOS_PER_POINT)
     const pointsAfter = (reward.card.points || 0) - redeemed + earned
     const cardRef = doc(db, 'rewards', reward.card.code)
-    batch.set(
-      cardRef,
-      {
-        code: reward.card.code,
-        points: increment(earned - redeemed),
-        carry: carryAfter,
-        totalSpent: increment(total),
-        visits: increment(1),
-        updatedAt: serverTimestamp(),
-        ...(reward.card.isNew ? { createdAt: serverTimestamp() } : {}),
-      },
-      { merge: true },
-    )
+    batch.update(cardRef, {
+      points: increment(earned - redeemed),
+      carry: carryAfter,
+      totalSpent: increment(total),
+      visits: increment(1),
+      updatedAt: serverTimestamp(),
+    })
     batch.set(doc(collection(cardRef, 'history')), {
       type: 'sale',
       saleId: saleRef.id,
@@ -201,7 +237,7 @@ export async function voidSale({ sale, productIds, session, reason }) {
       clientAt: Date.now(),
     })
   }
-  if (card && !card.isNew) {
+  if (card) {
     const cardRef = doc(db, 'rewards', sale.rewardCode)
     const earned = sale.rewardEarned || 0
     const redeemed = sale.rewardRedeemed || 0

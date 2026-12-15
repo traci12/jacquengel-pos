@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSession } from '../lib/data'
-import { PESOS_PER_POINT, cleanRewardCode, createSale, getRewardCard } from '../lib/ops'
+import { PESOS_PER_POINT, cleanRewardCode, createSale, formatRewardCode, getRewardCard } from '../lib/ops'
 import { useMedia, WIDE } from '../lib/useMedia'
 import { byMenuOrder, peso, r2, shortId, fmtDateTime, tracksStock } from '../lib/format'
 import { Button, Empty, Field, Icon, Input, Modal, ProductImage, SearchBox, cx, useToast } from '../components/ui'
@@ -282,8 +282,12 @@ function Checkout({ open, inline, onClose, lines, total: gross, onAdd, onClear, 
     setChecking(true)
     setCardError('')
     try {
-      setCard(await getRewardCard(c))
+      const found = await getRewardCard(c)
+      setCard(null)
       setUse('')
+      if (!found) setCardError(`${formatRewardCode(c)} is not a valid card. Only cards from Cards can be used.`)
+      else if (found.active === false) setCardError(`Card ${formatRewardCode(c)} is inactive and can't be used.`)
+      else setCard(found)
     } catch (e) {
       setCardError(`Could not check the card: ${e.code || e.message}`)
     } finally {
@@ -297,6 +301,7 @@ function Checkout({ open, inline, onClose, lines, total: gross, onAdd, onClear, 
   const willEarn = card ? Math.floor(((card.carry || 0) + total) / PESOS_PER_POINT) : 0
   // A typed code that hasn't been checked yet is checked when the sale is completed.
   const cardPending = cleanRewardCode(code) !== '' && (!card || card.code !== cleanRewardCode(code))
+  const cardBlocked = cardPending && !!cardError
 
   const cashNum = cash === '' ? total : Number(cash)
   const change = r2(cashNum - total)
@@ -401,21 +406,22 @@ function Checkout({ open, inline, onClose, lines, total: gross, onAdd, onClear, 
             </div>
           </Field>
           {cardError && <p className="text-sm font-medium text-red-700">{cardError}</p>}
+          {cardBlocked && (
+            <p className="text-xs text-brand-900/60">Clear the code to finish the sale without a card.</p>
+          )}
           {cardPending && !cardError && !checking && (
             <p className="text-sm text-brand-900/60">Tap Check to load this card before completing the sale.</p>
           )}
           {card && !cardPending && (
             <div className="space-y-2 rounded-xl bg-brand-50 p-3 text-sm text-brand-900 ring-1 ring-brand-200">
               <div className="flex items-center justify-between">
-                <span className="font-semibold">Card {card.code}</span>
+                <span className="font-semibold">Card {formatRewardCode(card.code)}</span>
                 <span>
                   <b className="text-lg">{card.points || 0}</b> {card.points === 1 ? 'point' : 'points'}
                 </span>
               </div>
               <p className="text-brand-900/70">
-                {card.isNew
-                  ? 'New card — it starts with this sale.'
-                  : `${peso(card.carry || 0)} saved toward the next point.`}{' '}
+                {peso(card.carry || 0)} saved toward the next point.{' '}
                 This sale earns <b>{willEarn}</b> {willEarn === 1 ? 'point' : 'points'}.
               </p>
               {maxUse > 0 && (
@@ -541,7 +547,7 @@ function Receipt({ sale, onClose }) {
         {sale.rewardCode && (
           <div className="mt-2 border-t border-dashed border-brand-300 pt-2">
             <div className="flex justify-between">
-              <span>Card {sale.rewardCode}</span>
+              <span>Card {formatRewardCode(sale.rewardCode)}</span>
               <span>{sale.rewardPointsAfter} pts</span>
             </div>
             {sale.rewardRedeemed > 0 && (
