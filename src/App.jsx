@@ -142,13 +142,16 @@ function Shell({ user, profile }) {
     return tabs.some((t) => t.id === saved) ? saved : 'sell'
   })
   useEffect(() => sessionStorage.setItem('tab', tab), [tab])
+  // Laptop/tablet side menu: icons only, or icons with labels.
+  const [navWide, setNavWide] = useState(() => localStorage.getItem('navWide') === '1')
+  useEffect(() => localStorage.setItem('navWide', navWide ? '1' : '0'), [navWide])
 
   const session = { user, profile, isOwner, store: store || {} }
   const storeName = store?.name || 'JacqueNgel'
 
   return (
     <SessionContext.Provider value={session}>
-      <div className="mx-auto flex min-h-full max-w-3xl flex-col lg:max-w-none lg:pl-[92px]">
+      <div className={cx('mx-auto flex min-h-full max-w-3xl flex-col lg:max-w-none', navWide ? 'lg:pl-[236px]' : 'lg:pl-[104px]')}>
         <header className="sticky top-0 z-30 flex items-center gap-3 border-b border-brand-200/70 bg-white/90 px-4 pb-2.5 pt-[max(env(safe-area-inset-top),0.625rem)] backdrop-blur">
           <img src="/logo-192.png" alt="" className="h-9 w-9 lg:hidden" />
           <div className="min-w-0 flex-1">
@@ -172,16 +175,57 @@ function Shell({ user, profile }) {
           {tab === 'settings' && <Settings />}
         </main>
 
-        <nav className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-brand-200/70 bg-white/95 backdrop-blur lg:inset-x-auto lg:left-0 lg:top-0 lg:w-[92px] lg:border-r lg:border-t-0 lg:pb-0 lg:pt-[max(env(safe-area-inset-top),0.75rem)]">
-          <div className="mx-auto flex max-w-3xl lg:flex-col lg:gap-1">
-            <img src="/logo-192.png" alt="" className="mx-auto mb-3 hidden h-11 w-11 lg:block" />
+        {/* Laptop / tablet landscape: dark floating side menu */}
+        <aside
+          className={cx(
+            'fixed bottom-3 left-3 top-3 z-30 hidden flex-col gap-3 lg:flex',
+            navWide ? 'w-[212px]' : 'w-[80px]',
+          )}
+        >
+          <nav className="flex flex-1 flex-col gap-1 overflow-y-auto rounded-[28px] bg-[#1b1c21] px-3 py-5 shadow-lg">
+            <img src="/logo-192.png" alt="" className={cx('mb-4 h-11 w-11', navWide ? 'ml-2' : 'mx-auto')} />
+            {tabs.map((t) => {
+              const on = tab === t.id
+              return (
+                <button
+                  key={t.id}
+                  onClick={() => setTab(t.id)}
+                  aria-current={on ? 'page' : undefined}
+                  title={navWide ? undefined : t.label}
+                  className={cx(
+                    'flex items-center gap-3.5 rounded-2xl py-3.5 text-[15px] font-medium transition-colors',
+                    navWide ? 'px-4' : 'justify-center',
+                    on ? 'bg-white/[0.06] text-[#3ddc97]' : 'text-white/90 hover:bg-white/[0.04]',
+                  )}
+                >
+                  <Icon name={t.icon} size={22} />
+                  {navWide && <span className="truncate">{t.label}</span>}
+                </button>
+              )
+            })}
+          </nav>
+          <button
+            onClick={() => setNavWide((v) => !v)}
+            aria-label={navWide ? 'Show icons only' : 'Show menu names'}
+            className={cx(
+              'flex items-center gap-3.5 rounded-[24px] bg-[#1b1c21] py-6 text-[15px] font-medium text-white shadow-lg hover:bg-[#25262c]',
+              navWide ? 'px-7' : 'justify-center',
+            )}
+          >
+            <Icon name="chevron" size={22} className={cx('transition-transform', navWide ? 'rotate-180' : '')} />
+            {navWide && <span>Collapse menu</span>}
+          </button>
+        </aside>
+
+        <nav className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-brand-200/70 bg-white/95 backdrop-blur lg:hidden">
+          <div className="mx-auto flex max-w-3xl">
             {tabs.map((t) => (
               <button
                 key={t.id}
                 onClick={() => setTab(t.id)}
                 aria-current={tab === t.id ? 'page' : undefined}
                 className={cx(
-                  'flex flex-1 flex-col items-center gap-0.5 pt-2 text-[11px] font-medium lg:flex-none lg:py-2 lg:text-xs',
+                  'flex flex-1 flex-col items-center gap-0.5 pt-2 text-[11px] font-medium',
                   tab === t.id ? 'text-brand-700' : 'text-brand-900/45',
                 )}
               >
