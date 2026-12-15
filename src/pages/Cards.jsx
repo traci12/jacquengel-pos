@@ -1,10 +1,45 @@
 import { useMemo, useState } from 'react'
+import JsBarcode from 'jsbarcode'
 import { collection, orderBy, query } from 'firebase/firestore'
 import { db } from '../firebase'
 import { useLive, useSession } from '../lib/data'
 import { cleanRewardCode, formatRewardCode, generateRewardCards, setRewardCardActive } from '../lib/ops'
 import { fmtDateTime, peso } from '../lib/format'
 import { Badge, Button, Empty, Field, Icon, Input, Modal, SearchBox, cx, useConfirm, useToast } from '../components/ui'
+
+/** A Code 128 barcode of the card code (no dashes) as SVG markup. */
+function barcodeSvg(code) {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+  JsBarcode(svg, code, { format: 'CODE128', displayValue: false, height: 56, width: 2, margin: 0, background: '#ffffff' })
+  return svg.outerHTML
+}
+
+/** Opens a printable sheet of cards, each with its code and a barcode for the Sell scanner. */
+function printCards(codes, toast) {
+  const w = window.open('', '_blank')
+  if (!w) return toast('Allow pop-ups to print the cards.', 'error')
+  const esc = (t) => t.replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch])
+  w.document.write(`<!doctype html><title>JacqueNgel reward cards</title>
+<style>
+body{font-family:system-ui,sans-serif;margin:16px;color:#2f1b0b}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.card{border:1px dashed #8a6a52;border-radius:10px;padding:14px;break-inside:avoid}
+.t{font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:#582318;font-weight:700}
+.b{margin:8px 0 2px;background:#fff;padding:4px 10px}
+.b svg{display:block;width:100%;height:56px}
+.c{font:700 20px ui-monospace,monospace;letter-spacing:.06em;margin:4px 0 6px;text-align:center}
+.s{font-size:12px;color:#6b5848}
+</style>
+<div class="grid">${codes
+    .map(
+      (code) =>
+        `<div class="card"><div class="t">JacqueNgel Rewards</div><div class="b">${barcodeSvg(code)}</div><div class="c">${esc(formatRewardCode(code))}</div><div class="s">Every ₱100 earns 1 point · 1 point = ₱1 off</div></div>`,
+    )
+    .join('')}</div>`)
+  w.document.close()
+  w.focus()
+  w.print()
+}
 
 const FILTERS = [
   ['all', 'All'],
@@ -71,7 +106,7 @@ export default function Cards() {
         </Button>
       </div>
 
-      <div className="flex gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         {FILTERS.map(([id, label]) => (
           <button
             key={id}
@@ -84,6 +119,14 @@ export default function Cards() {
             {label}
           </button>
         ))}
+        {shown.length > 0 && (
+          <button
+            onClick={() => printCards(shown.map((c) => c.id), toast)}
+            className="ml-auto rounded-full bg-white px-3 py-1.5 text-sm font-semibold text-brand-800 ring-1 ring-brand-200"
+          >
+            Print {shown.length === 1 ? 'this card' : `these ${shown.length}`}
+          </button>
+        )}
       </div>
 
       {cardsQ.loading && !cardsQ.data ? (
@@ -117,6 +160,9 @@ export default function Cards() {
                   <p className="text-lg font-semibold leading-tight text-brand-900">{c.points || 0}</p>
                   <p className="text-xs text-brand-900/60">+{peso(c.carry || 0)}</p>
                 </div>
+                <Button variant="ghost" size="sm" onClick={() => printCards([c.id], toast)} aria-label={`Print card ${formatRewardCode(c.id)}`}>
+                  Print
+                </Button>
                 <Button variant={active ? 'outline' : 'secondary'} size="sm" onClick={() => toggle(c)}>
                   {active ? 'Deactivate' : 'Activate'}
                 </Button>
@@ -211,29 +257,7 @@ function NewCodesModal({ data, onClose }) {
       .then(() => toast('Codes copied.'))
       .catch(() => toast('Could not copy. Select the codes and copy them instead.', 'error'))
 
-  const print = () => {
-    const w = window.open('', '_blank')
-    if (!w) return toast('Allow pop-ups to print the cards.', 'error')
-    const esc = (t) => t.replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch])
-    w.document.write(`<!doctype html><title>JacqueNgel reward cards</title>
-<style>
-body{font-family:system-ui,sans-serif;margin:16px;color:#2f1b0b}
-.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
-.card{border:1px dashed #8a6a52;border-radius:10px;padding:14px;break-inside:avoid}
-.t{font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:#582318;font-weight:700}
-.c{font:700 22px ui-monospace,monospace;letter-spacing:.06em;margin:6px 0}
-.s{font-size:12px;color:#6b5848}
-</style>
-<div class="grid">${pretty
-      .map(
-        (c) =>
-          `<div class="card"><div class="t">JacqueNgel Rewards</div><div class="c">${esc(c)}</div><div class="s">Every ₱100 earns 1 point · 1 point = ₱1 off</div></div>`,
-      )
-      .join('')}</div>`)
-    w.document.close()
-    w.focus()
-    w.print()
-  }
+  const print = () => printCards(data.codes, toast)
 
   return (
     <Modal

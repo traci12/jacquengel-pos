@@ -3,6 +3,7 @@ import { useSession } from '../lib/data'
 import { PESOS_PER_POINT, cleanRewardCode, createSale, formatRewardCode, getRewardCard, rewardCodeProblem } from '../lib/ops'
 import { useMedia, WIDE } from '../lib/useMedia'
 import { byMenuOrder, peso, r2, shortId, fmtDateTime, tracksStock } from '../lib/format'
+import BarcodeScanner from '../components/BarcodeScanner'
 import { Button, Empty, Field, Icon, Input, Modal, ProductImage, SearchBox, cx, useToast } from '../components/ui'
 
 const CART_KEY = 'cart:v1'
@@ -276,8 +277,10 @@ function Checkout({ open, inline, onClose, lines, total: gross, onAdd, onClear, 
     }
   }, [open])
 
-  const checkCard = async () => {
-    const c = cleanRewardCode(code)
+  const [scanning, setScanning] = useState(false)
+
+  const checkCard = async (typed = code) => {
+    const c = cleanRewardCode(typed)
     if (!c) return setCardError('Enter the code on the reward card.')
     const problem = rewardCodeProblem(c)
     if (problem) {
@@ -405,11 +408,23 @@ function Checkout({ open, inline, onClose, lines, total: gross, onAdd, onClear, 
                 }}
                 onKeyDown={(e) => e.key === 'Enter' && checkCard()}
               />
-              <Button variant="secondary" onClick={checkCard} disabled={checking || !code.trim()}>
+              <Button variant="secondary" onClick={() => setScanning(true)} disabled={checking} aria-label="Scan card barcode">
+                <Icon name="camera" />
+              </Button>
+              <Button variant="secondary" onClick={() => checkCard()} disabled={checking || !code.trim()}>
                 {checking ? 'Checking…' : 'Check'}
               </Button>
             </div>
           </Field>
+          <BarcodeScanner
+            open={scanning}
+            onClose={() => setScanning(false)}
+            onCode={(value) => {
+              setScanning(false)
+              setCode(formatRewardCode(cleanRewardCode(value)))
+              checkCard(value)
+            }}
+          />
           {cardError && <p className="text-sm font-medium text-red-700">{cardError}</p>}
           {cardBlocked && (
             <p className="text-xs text-brand-900/60">Clear the code to finish the sale without a card.</p>
