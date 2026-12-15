@@ -2,7 +2,7 @@
   "id": "/",
   "name": "JacqueNgel POS",
   "short_name": "JacqueNgel",
-  "description": "Sari-sari store POS, inventory and utang tracker",
+  "description": "JacqueNgel café POS: sell, menu and reports",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

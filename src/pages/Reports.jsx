@@ -7,7 +7,6 @@ import {
   dayKey,
   fmtDateTime,
   fmtDay,
-  isCafeCategory,
   peso,
   r2,
   shortId,
@@ -26,19 +25,8 @@ const RANGES = [
   { id: 'month', label: 'This month', start: () => startOfManilaMonth() },
 ]
 
-const BUSINESSES = [
-  { id: 'sari', label: 'Sari-sari' },
-  { id: 'cafe', label: 'Cafe' },
-  { id: 'all', label: 'Both' },
-]
-
 export default function Reports({ products }) {
   const [rangeId, setRangeId] = useState('today')
-  const [biz, setBiz] = useState(() => sessionStorage.getItem('report-biz') || 'sari')
-  const chooseBiz = (b) => {
-    setBiz(b)
-    sessionStorage.setItem('report-biz', b)
-  }
   const range = RANGES.find((r) => r.id === rangeId)
   const start = range.start()
   const end = range.end?.()
@@ -54,41 +42,21 @@ export default function Reports({ products }) {
   )
   const [openSale, setOpenSale] = useState(null)
 
-  // Which business an item belongs to. Older sales don't store the category,
-  // so fall back to the product's current category.
-  const byId = useMemo(() => new Map(products.map((p) => [p.id, p])), [products])
-  const inBiz = useMemo(() => {
-    const isCafe = (i) => isCafeCategory(i.category ?? byId.get(i.productId)?.category)
-    return (i) => biz === 'all' || (biz === 'cafe' ? isCafe(i) : !isCafe(i))
-  }, [biz, byId])
-
-  // Each sale cut down to this business's items (a cart can mix cafe and sari-sari).
   const view = useMemo(
     () =>
-      all
-        .map((s) => {
-          const items = s.items.filter(inBiz)
-          if (!items.length) return null
-          const total = r2(items.reduce((a, i) => a + i.subtotal, 0))
-          const share = s.total ? total / s.total : 0
-          return {
-            sale: s,
-            items,
-            total,
-            cost: r2(items.reduce((a, i) => a + (i.cost || 0) * i.qty, 0)),
-            credit: r2((s.creditAmount || 0) * share),
-            mixed: items.length < s.items.length,
-          }
-        })
-        .filter(Boolean),
-    [all, inBiz],
+      all.map((s) => ({
+        sale: s,
+        items: s.items,
+        total: s.total,
+        cost: r2(s.items.reduce((a, i) => a + (i.cost || 0) * i.qty, 0)),
+      })),
+    [all],
   )
   const live = view.filter((v) => !v.sale.voided)
 
   const stats = useMemo(() => {
     const total = r2(live.reduce((a, v) => a + v.total, 0))
     const cost = r2(live.reduce((a, v) => a + v.cost, 0))
-    const credit = r2(live.reduce((a, v) => a + v.credit, 0))
     const profit = r2(total - cost)
 
     const byProduct = new Map()
@@ -114,8 +82,6 @@ export default function Reports({ products }) {
       total,
       cost,
       profit,
-      credit,
-      cashIn: r2(total - credit),
       count: live.length,
       avg: live.length ? r2(total / live.length) : 0,
       margin: total ? Math.round((profit / total) * 100) : 0,
@@ -126,29 +92,14 @@ export default function Reports({ products }) {
   }, [live])
 
   const lowStock = products
-    .filter((p) => tracksStock(p) && !isCafeCategory(p.category) && (p.stock || 0) <= (p.lowStock || 0))
+    .filter((p) => tracksStock(p) && (p.stock || 0) <= (p.lowStock || 0))
     .sort((a, b) => (a.stock || 0) - (b.stock || 0))
   const maxDay = Math.max(1, ...stats.days.map(([, v]) => v))
-  const missingCost = biz !== 'sari' && products.some((p) => isCafeCategory(p.category) && !p.cost)
+  const missingCost = products.some((p) => !p.cost)
+  const hasCounted = products.some(tracksStock)
 
   return (
     <div className="space-y-4 px-4 pt-3 lg:mx-auto lg:max-w-5xl lg:px-6 lg:pt-5">
-      <div className="grid grid-cols-3 gap-1 rounded-xl bg-brand-100 p-1">
-        {BUSINESSES.map((b) => (
-          <button
-            key={b.id}
-            onClick={() => chooseBiz(b.id)}
-            aria-pressed={biz === b.id}
-            className={cx(
-              'rounded-lg py-2 text-sm font-semibold',
-              biz === b.id ? 'bg-white text-brand-900 ring-1 ring-brand-200' : 'text-brand-800/60',
-            )}
-          >
-            {b.label}
-          </button>
-        ))}
-      </div>
-
       <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4">
         {RANGES.map((r) => (
           <button key={r.id} onClick={() => setRangeId(r.id)} aria-pressed={rangeId === r.id} className="chip">
@@ -157,17 +108,15 @@ export default function Reports({ products }) {
         ))}
       </div>
 
-      <div className="grid grid-cols-2 gap-2 lg:grid-cols-3">
-        <Card label={biz === 'cafe' ? 'Cafe sales' : biz === 'sari' ? 'Sari-sari sales' : 'Total sales'} value={peso(stats.total)} big />
+      <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+        <Card label="Total sales" value={peso(stats.total)} big />
         <Card label={`Gross profit, ${stats.margin}%`} value={peso(stats.profit)} big tone="text-emerald-700" />
         <Card label="Transactions" value={stats.count} />
         <Card label="Average sale" value={peso(stats.avg)} />
-        <Card label="Cash collected" value={peso(stats.cashIn)} />
-        <Card label="Given as utang" value={peso(stats.credit)} tone="text-amber-700" />
       </div>
       {missingCost && (
         <p className="rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-800">
-          Some cafe items have no cost yet, so cafe profit is shown too high. Add costs in Inventory.
+          Some menu items have no cost yet, so profit is shown too high. Add costs in Inventory.
         </p>
       )}
 
@@ -194,7 +143,7 @@ export default function Reports({ products }) {
           <table className="w-full text-sm tabular-nums">
             <thead>
               <tr className="text-left text-xs text-brand-900/50">
-                <th className="pb-1 font-medium">Product</th>
+                <th className="pb-1 font-medium">Item</th>
                 <th className="pb-1 text-right font-medium">Qty</th>
                 <th className="pb-1 text-right font-medium">Sales</th>
                 <th className="pb-1 text-right font-medium">Profit</th>
@@ -227,10 +176,10 @@ export default function Reports({ products }) {
         </Section>
       )}
 
-      {biz !== 'cafe' && (
+      {hasCounted && (
         <Section title={`Need to restock (${lowStock.length})`}>
           {lowStock.length === 0 ? (
-            <p className="text-sm text-brand-900/50">All products are above their low-stock level.</p>
+            <p className="text-sm text-brand-900/50">All counted items are above their low-stock level.</p>
           ) : (
             lowStock.slice(0, 20).map((p) => (
               <div key={p.id} className="flex items-center justify-between py-1 text-sm">
@@ -251,7 +200,7 @@ export default function Reports({ products }) {
           <Empty icon="receipt" title="No sales in this period" />
         ) : (
           <div className="-mx-4 divide-y divide-brand-200/60">
-            {view.map(({ sale: s, items, total, mixed }) => (
+            {view.map(({ sale: s, items, total }) => (
               <button
                 key={s.id}
                 onClick={() => setOpenSale(s)}
@@ -263,14 +212,9 @@ export default function Reports({ products }) {
                   </p>
                   <p className="text-xs text-brand-900/50">
                     #{shortId(s.id)}, {fmtDateTime(s.createdAt)}, {s.cashierName}
-                    {mixed && ` (part of a ${peso(s.total)} sale)`}
                   </p>
                 </div>
-                {s.voided ? (
-                  <Badge tone="out">Void</Badge>
-                ) : s.payment === 'utang' ? (
-                  <Badge tone="low">Utang</Badge>
-                ) : null}
+                {s.voided && <Badge tone="out">Void</Badge>}
                 <span className={cx('font-semibold tabular-nums', s.voided && 'line-through opacity-50')}>
                   {peso(total)}
                 </span>
@@ -350,19 +294,12 @@ function SaleDetail({ sale, products, onClose }) {
           <span>Profit</span>
           <span>{peso(sale.profit)}</span>
         </div>
-        {sale.payment === 'cash' ? (
-          <div className="flex justify-between">
-            <span>Cash / change</span>
-            <span>
-              {peso(sale.cashReceived)} / {peso(sale.change)}
-            </span>
-          </div>
-        ) : (
-          <div className="flex justify-between text-amber-700">
-            <span>Utang · {sale.customerName}</span>
-            <span>{peso(sale.creditAmount)}</span>
-          </div>
-        )}
+        <div className="flex justify-between">
+          <span>Cash / change</span>
+          <span>
+            {peso(sale.cashReceived)} / {peso(sale.change)}
+          </span>
+        </div>
       </div>
 
       {!sale.voided &&
@@ -372,7 +309,7 @@ function SaleDetail({ sale, products, onClose }) {
               <Input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. wrong item, cancelled" autoFocus />
             </Field>
             <p className="text-xs text-brand-900/60">
-              Items go back to stock{sale.creditAmount > 0 ? ' and the utang is removed from the customer' : ''}.
+              Counted items go back to stock.
             </p>
             <div className="flex gap-2">
               <Button variant="outline" className="flex-1" onClick={() => setVoiding(false)}>

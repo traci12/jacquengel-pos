@@ -9,7 +9,6 @@ import { TwoStepGate, usedSecondFactor } from './pages/TwoStep'
 import AuthAction from './pages/AuthAction'
 import Sell from './pages/Sell'
 import Inventory from './pages/Inventory'
-import Utang from './pages/Utang'
 import Reports from './pages/Reports'
 import Settings from './pages/Settings'
 
@@ -131,7 +130,6 @@ function Shell({ user, profile }) {
       [
         { id: 'sell', label: 'Sell', icon: 'cart' },
         { id: 'inventory', label: 'Inventory', icon: 'box' },
-        { id: 'utang', label: 'Utang', icon: 'wallet' },
         isOwner && { id: 'reports', label: 'Reports', icon: 'chart' },
         { id: 'settings', label: isOwner ? 'Settings' : 'Account', icon: 'cog' },
       ].filter(Boolean),
@@ -167,7 +165,6 @@ function Shell({ user, profile }) {
         <main className="flex-1 pb-24 lg:pb-6">
           {tab === 'sell' && <Sell products={products} />}
           {tab === 'inventory' && <Inventory products={products} />}
-          {tab === 'utang' && <Utang />}
           {tab === 'reports' && isOwner && <Reports products={products.data || []} />}
           {tab === 'settings' && <Settings />}
         </main>

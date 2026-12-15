@@ -42,7 +42,7 @@ export default function Login() {
           <SignInForm />
         )}
       </div>
-      <p className="mt-6 text-xs text-brand-900/40">JacqueNgel POS for sari-sari stores</p>
+      <p className="mt-6 text-xs text-brand-900/40">JacqueNgel Café POS</p>
     </div>
   )
 }
@@ -162,7 +162,7 @@ function SignInForm() {
 }
 
 function SetupForm() {
-  const [f, setF] = useState({ store: 'JacqueNgel Sari-Sari Store', name: '', email: '', password: '' })
+  const [f, setF] = useState({ store: 'JacqueNgel Café', name: '', email: '', password: '' })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value })
@@ -194,7 +194,7 @@ function SetupForm() {
       console.error(err)
       if (auth.currentUser && err?.code === 'permission-denied') {
         await signOut(auth)
-        setError('This store has already been set up. Please sign in instead.')
+        setError('This café has already been set up. Please sign in instead.')
       } else {
         setError(authError(err))
       }
@@ -206,12 +206,12 @@ function SetupForm() {
   return (
     <form onSubmit={submit} className="space-y-4">
       <div>
-        <h2 className="text-2xl font-semibold tracking-tight text-brand-900">Set up your store</h2>
+        <h2 className="text-2xl font-semibold tracking-tight text-brand-900">Set up your café</h2>
         <p className="text-sm text-brand-900/60">
           One-time setup. This creates the <b>owner</b> account. You can add cashiers later in Settings.
         </p>
       </div>
-      <Field label="Store name">
+      <Field label="Café name">
         <Input value={f.store} onChange={set('store')} required />
       </Field>
       <Field label="Your name">
@@ -232,7 +232,7 @@ function SetupForm() {
       </Field>
       {error && <p className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
       <Button type="submit" size="lg" className="w-full" disabled={busy}>
-        {busy ? 'Setting up…' : 'Create store & owner account'}
+        {busy ? 'Setting up…' : 'Create café & owner account'}
       </Button>
     </form>
   )

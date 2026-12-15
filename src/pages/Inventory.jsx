@@ -5,7 +5,7 @@ import { useLive, useSession } from '../lib/data'
 import { changeStock, importProducts, saveProduct } from '../lib/ops'
 import { STARTER_PRODUCTS } from '../lib/starterProducts'
 import { photoToSquare } from '../lib/image'
-import { CATEGORY_SUGGESTIONS, fmtDateTime, isCafeCategory, peso, r2, tracksStock } from '../lib/format'
+import { CATEGORY_SUGGESTIONS, byMenuOrder, fmtDateTime, peso, r2, tracksStock } from '../lib/format'
 import {
   Badge,
   Button,
@@ -21,9 +21,6 @@ import {
   useToast,
 } from '../components/ui'
 
-const MODE_KEY = 'inventory-mode'
-const isCafe = (p) => isCafeCategory(p.category)
-
 const stockTone = (p) =>
   !tracksStock(p) ? 'none' : (p.stock || 0) <= 0 ? 'out' : p.stock <= (p.lowStock || 0) ? 'low' : 'ok'
 
@@ -35,31 +32,14 @@ export default function Inventory({ products }) {
   const [category, setCategory] = useState('All')
   const [editing, setEditing] = useState(null) // product | 'new' | null
   const [importing, setImporting] = useState(false)
-  const [mode, setMode] = useState(() => {
-    try {
-      return localStorage.getItem(MODE_KEY) || 'sari'
-    } catch {
-      return 'sari'
-    }
-  })
-  const chooseMode = (m) => {
-    setMode(m)
-    setCategory('All')
-    setFilter('all')
-    setSearch('')
-    try {
-      localStorage.setItem(MODE_KEY, m)
-    } catch {
-      /* ignore */
-    }
-  }
-  const cafeMode = mode === 'cafe'
-  const bizList = useMemo(() => list.filter((p) => (cafeMode ? isCafe(p) : !isCafe(p))), [list, cafeMode])
-  const noCost = bizList.filter((p) => !p.cost).length
+  const bizList = list
+  const noCost = list.filter((p) => !p.cost).length
+  // Bottled drinks etc. can still be stock-counted; show stock tools only when something is.
+  const hasCounted = useMemo(() => list.some(tracksStock), [list])
 
   const catList = useMemo(
     () =>
-      [...new Map(bizList.map((p) => [p.category || 'Others', 0])).keys()].sort((a, b) => a.localeCompare(b)),
+      [...new Map(bizList.map((p) => [p.category || 'Others', 0])).keys()].sort(byMenuOrder),
     [bizList],
   )
   const activeCategory = category !== 'All' && !catList.includes(category) ? 'All' : category
@@ -73,8 +53,6 @@ export default function Inventory({ products }) {
       all: inCategory.length,
       low: inCategory.filter((p) => stockTone(p) === 'low').length,
       out: inCategory.filter((p) => stockTone(p) === 'out').length,
-      costValue: r2(bizList.filter(tracksStock).reduce((s, p) => s + Math.max(p.stock || 0, 0) * (p.cost || 0), 0)),
-      retailValue: r2(bizList.filter(tracksStock).reduce((s, p) => s + Math.max(p.stock || 0, 0) * (p.price || 0), 0)),
     }),
     [bizList, inCategory],
   )
@@ -100,32 +78,7 @@ export default function Inventory({ products }) {
 
   return (
     <div className="space-y-3 px-4 pt-3 lg:mx-auto lg:max-w-4xl lg:px-6 lg:pt-5">
-      <div className="grid grid-cols-2 gap-1 rounded-xl bg-brand-100 p-1">
-        {[
-          ['sari', 'Sari-sari'],
-          ['cafe', 'Cafe'],
-        ].map(([m, label]) => (
-          <button
-            key={m}
-            onClick={() => chooseMode(m)}
-            aria-pressed={mode === m}
-            className={cx(
-              'rounded-lg py-2 text-sm font-semibold',
-              mode === m ? 'bg-white text-brand-900 ring-1 ring-brand-200' : 'text-brand-800/60',
-            )}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
-
-      {isOwner && !cafeMode && (
-        <div className="grid grid-cols-2 gap-2">
-          <Stat label="Stock value (cost)" value={peso(counts.costValue)} />
-          <Stat label="Stock value (retail)" value={peso(counts.retailValue)} />
-        </div>
-      )}
-      {isOwner && cafeMode && bizList.length > 0 && (
+      {isOwner && bizList.length > 0 && (
         <div className="grid grid-cols-2 gap-2">
           <Stat label="Menu items" value={bizList.length} />
           <Stat
@@ -139,9 +92,9 @@ export default function Inventory({ products }) {
       <SearchBox
         value={search}
         onChange={setSearch}
-        placeholder={cafeMode ? 'Search cafe menu…' : 'Search inventory…'}
+        placeholder="Search menu…"
       />
-      {!cafeMode && (
+      {hasCounted && (
       <div className="flex gap-2">
         {[
           ['all', `All (${counts.all})`],
@@ -179,20 +132,18 @@ export default function Inventory({ products }) {
       )}
 
       {bizList.length === 0 ? (
-        <Empty title={cafeMode ? 'No cafe menu yet' : 'No products yet'}>
+        <Empty title="No menu items yet">
           {isOwner ? (
             <div className="space-y-3">
               <p>
-                {cafeMode
-                  ? 'Add your drinks and food one by one, or load the JacqueNgel menu.'
-                  : 'Add your products one by one, or start with popular snacks and soft drinks.'}
+                Add your drinks and food one by one, or load the JacqueNgel menu.
               </p>
               <Button variant="secondary" onClick={() => setImporting(true)}>
-                <Icon name="box" size={18} /> {cafeMode ? 'Load cafe menu' : 'Load starter products'}
+                <Icon name="box" size={18} /> Load JacqueNgel menu
               </Button>
             </div>
           ) : (
-            'The owner hasn’t added products yet.'
+            'The owner hasn’t added menu items yet.'
           )}
         </Empty>
       ) : shown.length === 0 ? (
@@ -209,10 +160,9 @@ export default function Inventory({ products }) {
               <div className="min-w-0 flex-1">
                 <p className="truncate font-semibold text-brand-900">{p.name}</p>
                 <p className="truncate text-xs text-brand-900/55">
-                  {cafeMode ? peso(p.price) : `${p.category || 'Others'}, ${peso(p.price)}`}
-                  {isOwner &&
-                    (p.cost ? `, cost ${peso(p.cost)}` : cafeMode ? '' : `, cost ${peso(0)}`)}
-                  {isOwner && cafeMode && !p.cost && <span className="text-amber-700">, no cost yet</span>}
+                  {`${p.category || 'Others'}, ${peso(p.price)}`}
+                  {isOwner && !!p.cost && `, cost ${peso(p.cost)}`}
+                  {isOwner && !p.cost && <span className="text-amber-700">, no cost yet</span>}
                 </p>
               </div>
               {!tracksStock(p) ? (
@@ -232,23 +182,23 @@ export default function Inventory({ products }) {
       {isOwner && (
         <div className="fixed bottom-[84px] right-4 z-30 sm:right-[calc(50%-23rem)] lg:bottom-6 lg:right-8">
           <Button size="lg" className="rounded-full ring-4 ring-brand-50" onClick={() => setEditing('new')}>
-            <Icon name="plus" /> {cafeMode ? 'Add menu item' : 'Add product'}
+            <Icon name="plus" /> Add menu item
           </Button>
         </div>
       )}
 
       {isOwner && bizList.length > 0 && (
         <button onClick={() => setImporting(true)} className="w-full py-2 text-center text-sm font-medium text-brand-600">
-          {cafeMode ? '+ Add from the JacqueNgel menu' : '+ Add from starter product list'}
+          + Add from the JacqueNgel menu
         </button>
       )}
 
-      {importing && <StarterImport existing={list} mode={mode} onClose={() => setImporting(false)} />}
+      {importing && <StarterImport existing={list} onClose={() => setImporting(false)} />}
 
       {editing && (
         <ProductEditor
           product={editing === 'new' ? null : list.find((p) => p.id === editing.id) || editing}
-          defaults={cafeMode ? { category: 'Cafe', madeToOrder: true, unit: 'cup' } : null}
+          defaults={{ madeToOrder: true, unit: 'cup' }}
           categories={categories}
           onClose={() => setEditing(null)}
         />
@@ -302,8 +252,6 @@ function ProductEditor({ product, defaults, categories, onClose }) {
   const [mode, setMode] = useState('details') // details | restock | count
   const set = (k) => (e) => {
     const v = e.target.value
-    // New Cafe items default to made-to-order.
-    if (k === 'category' && isNew && v.trim().toLowerCase() === 'cafe') return setF({ ...f, category: v, madeToOrder: true })
     setF({ ...f, [k]: v })
   }
   const margin = Number(f.price) && Number(f.cost) ? r2(Number(f.price) - Number(f.cost)) : null
@@ -318,8 +266,8 @@ function ProductEditor({ product, defaults, categories, onClose }) {
 
   const remove = async () => {
     const ok = await confirm({
-      title: 'Delete product?',
-      message: `“${product.name}” will be removed from the product list. Past sales are kept.`,
+      title: 'Delete menu item?',
+      message: `“${product.name}” will be removed from the menu. Past sales are kept.`,
       confirmText: 'Delete',
       danger: true,
     })
@@ -333,7 +281,7 @@ function ProductEditor({ product, defaults, categories, onClose }) {
     <Modal
       open
       onClose={onClose}
-      title={isNew ? (isCafeCategory(f.category) ? 'Add menu item' : 'Add product') : product.name}
+      title={isNew ? 'Add menu item' : product.name}
       footer={
         mode === 'details' ? (
           <div className="flex gap-2 pb-2">
@@ -343,7 +291,7 @@ function ProductEditor({ product, defaults, categories, onClose }) {
               </Button>
             )}
             <Button form="product-form" type="submit" size="lg" className="flex-1">
-              {isNew ? (isCafeCategory(f.category) ? 'Add menu item' : 'Add product') : 'Save changes'}
+              {isNew ? 'Add menu item' : 'Save changes'}
             </Button>
           </div>
         ) : null
@@ -415,11 +363,11 @@ function ProductEditor({ product, defaults, categories, onClose }) {
               <p className="text-xs text-brand-900/50">Optional, cropped to a square.</p>
             </div>
           </div>
-          <Field label="Product name">
-            <Input value={f.name} onChange={set('name')} placeholder={isCafeCategory(f.category) ? 'e.g. Iced Spanish Latte' : 'e.g. Coke Mismo 290ml'} required autoFocus={isNew} />
+          <Field label="Item name">
+            <Input value={f.name} onChange={set('name')} placeholder="e.g. Iced Spanish Latte" required autoFocus={isNew} />
           </Field>
           <Field label="Category">
-            <Input value={f.category} onChange={set('category')} list="cat-list" placeholder="e.g. Beverages" />
+            <Input value={f.category} onChange={set('category')} list="cat-list" placeholder="e.g. Classic" />
             <datalist id="cat-list">
               {categories.map((c) => (
                 <option key={c} value={c} />
@@ -449,7 +397,7 @@ function ProductEditor({ product, defaults, categories, onClose }) {
             <span className="text-sm">
               <span className="block font-medium text-brand-900">Made to order</span>
               <span className="text-brand-900/60">
-                For cafe drinks and cooked food. Stock isn’t counted, so it never runs out.
+                For drinks and cooked food. Untick for items you count, like bottled water.
               </span>
             </span>
           </label>
@@ -465,7 +413,7 @@ function ProductEditor({ product, defaults, categories, onClose }) {
               </Field>
             )}
             <Field label="Unit">
-              <Input value={f.unit} onChange={set('unit')} placeholder="pc, pack, sachet…" />
+              <Input value={f.unit} onChange={set('unit')} placeholder="cup, order, pc…" />
             </Field>
           </div>
           <Field label="Barcode (optional)">
@@ -588,18 +536,12 @@ function StockHistory({ productId }) {
   )
 }
 
-function StarterImport({ existing, mode, onClose }) {
+function StarterImport({ existing, onClose }) {
   const session = useSession()
   const toast = useToast()
   const have = useMemo(() => new Set(existing.map((p) => p.name.toLowerCase())), [existing])
   const available = STARTER_PRODUCTS.filter((p) => !have.has(p.name.toLowerCase()))
-  // Pre-tick only the items for the side you're on (sari-sari or cafe).
-  const [picked, setPicked] = useState(
-    () =>
-      new Set(
-        available.filter((p) => (mode === 'cafe' ? isCafeCategory(p.category) : !isCafeCategory(p.category))).map((p) => p.name),
-      ),
-  )
+  const [picked, setPicked] = useState(() => new Set(available.map((p) => p.name)))
   const [stock, setStock] = useState('0')
   const pickedCounted = available.filter((p) => picked.has(p.name) && !p.madeToOrder).length
   const groups = useMemo(() => {
@@ -619,7 +561,7 @@ function StarterImport({ existing, mode, onClose }) {
     const items = available.filter((p) => picked.has(p.name))
     if (!items.length) return
     importProducts({ items, stock, session }).catch((err) => toast(`Import failed: ${err.code || err.message}`, 'error'))
-    toast(`${items.length} products added`)
+    toast(`${items.length} menu items added`)
     onClose()
   }
 
@@ -627,7 +569,7 @@ function StarterImport({ existing, mode, onClose }) {
     <Modal
       open
       onClose={onClose}
-      title="Starter products"
+      title="JacqueNgel menu"
       footer={
         available.length ? (
           <div className="space-y-2 pb-2">
@@ -636,7 +578,7 @@ function StarterImport({ existing, mode, onClose }) {
                 label={`Starting stock for each of the ${pickedCounted} counted item${pickedCounted === 1 ? '' : 's'}`}
                 hint={
                   pickedCounted < picked.size
-                    ? 'Cafe (made-to-order) items have no stock, so this doesn’t apply to them.'
+                    ? 'Made-to-order items have no stock, so this doesn’t apply to them.'
                     : 'Leave 0 and use Restock / Stock count later, or set a number to start selling right away.'
                 }
               >
@@ -648,19 +590,19 @@ function StarterImport({ existing, mode, onClose }) {
               )
             )}
             <Button size="lg" className="w-full" disabled={!picked.size} onClick={submit}>
-              Add {picked.size} product{picked.size === 1 ? '' : 's'}
+              Add {picked.size} item{picked.size === 1 ? '' : 's'}
             </Button>
           </div>
         ) : null
       }
     >
       {available.length === 0 ? (
-        <p className="text-brand-900/70">All starter products are already in your inventory.</p>
+        <p className="text-brand-900/70">Every item on the JacqueNgel menu is already in your inventory.</p>
       ) : (
         <>
           <p className="mb-3 text-sm text-brand-900/70">
-            Popular Pinoy snacks and drinks with typical 2026 sari-sari prices, plus your JacqueNgel cafe menu. Untick
-            what you don’t sell. You can edit any price afterwards.
+            The drinks and food from the JacqueNgel menu, with their menu prices. Untick what you don’t sell. You can
+            edit any price afterwards.
           </p>
           <div className="mb-3 flex gap-2">
             <button className="chip" onClick={() => toggle(available.map((p) => p.name), true)}>

@@ -247,12 +247,10 @@ const swatchFor = (key = '') => {
 const kindFor = (p) => {
   const cat = (p.category || '').toLowerCase()
   const name = (p.name || '').toLowerCase()
-  if (/\b(cafe|coffee)\b/.test(cat))
-    return /\b(latte|coffee|milk|tea|soda|frappe|shake|juice|chocolate|americano|espresso|drink)\b/.test(name) ? 'cup' : 'food'
-  if (/\b(drinks?|beverages?|juice|soda|water)\b/.test(cat)) return 'bottle'
-  if (/\b(latte|coffee|milk tea)\b/.test(name)) return 'cup'
-  if (/\b(cola|soda|juice|water|tea|mismo|coke|sprite|royal|pepsi|sting|cobra|c2|\d+(\.\d+)?\s?(ml|l))\b/.test(name)) return 'bottle'
-  return 'bag'
+  if (/\bbottled\b/.test(cat) || /\b(water|\d+(\.\d+)?\s?(ml|l))\b/.test(name)) return 'bottle'
+  const drink = /\b(latte|coffee|milk|tea|soda|frappe|shake|juice|cocoa|americano|espresso|drinks?)\b/
+  if (drink.test(cat) || drink.test(name)) return 'cup'
+  return 'food'
 }
 const PLACEHOLDER_ICONS = {
   cup: 'M5 8h12v5a6 6 0 0 1-6 6h0a6 6 0 0 1-6-6V8Zm12 1h1.5a2.5 2.5 0 0 1 0 5H17M8 2.5c-.6.8-.6 1.7 0 2.5m3-2.5c-.6.8-.6 1.7 0 2.5m3-2.5c-.6.8-.6 1.7 0 2.5M4 21h14',

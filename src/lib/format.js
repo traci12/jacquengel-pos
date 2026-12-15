@@ -1,3 +1,5 @@
+import { MENU_CATEGORIES } from './starterProducts'
+
 const pesoFmt = new Intl.NumberFormat('en-PH', {
   style: 'currency',
   currency: 'PHP',
@@ -55,25 +57,19 @@ export const startOfManilaMonth = () => {
   return new Date(`${key.slice(0, 8)}01T00:00:00+08:00`)
 }
 
-/** Cafe drinks/food are made to order: no stock counting, never "out of stock". */
+/** Drinks and food are made to order: no stock counting, never "out of stock". */
 export const tracksStock = (p) => !p?.madeToOrder
-
-export const isCafeCategory = (c) => (c || '').trim().toLowerCase() === 'cafe'
 
 export const shortId = (id) => (id || '').slice(-6).toUpperCase()
 
-export const CATEGORY_SUGGESTIONS = [
-  'Beverages',
-  'Coffee & Milk',
-  'Snacks',
-  'Noodles',
-  'Canned Goods',
-  'Rice & Grains',
-  'Condiments',
-  'Bread',
-  'Frozen',
-  'Toiletries',
-  'Household',
-  'Cigarettes',
-  'Others',
-]
+// Menu sections, plus one for bottled drinks and other counted items.
+export const CATEGORY_SUGGESTIONS = [...MENU_CATEGORIES, 'Bottled Drinks', 'Others']
+
+/** Sort categories in menu order; ones not on the menu go after, A to Z. */
+export const byMenuOrder = (a, b) => {
+  const rank = (c) => {
+    const i = CATEGORY_SUGGESTIONS.indexOf(c)
+    return i === -1 ? CATEGORY_SUGGESTIONS.length - 1 : i
+  }
+  return rank(a) - rank(b) || a.localeCompare(b)
+}

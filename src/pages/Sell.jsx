@@ -1,15 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { collection, orderBy, query } from 'firebase/firestore'
-import { db } from '../firebase'
-import { useLive, useSession } from '../lib/data'
+import { useSession } from '../lib/data'
 import { createSale } from '../lib/ops'
 import { useMedia, WIDE } from '../lib/useMedia'
-import { peso, r2, shortId, fmtDateTime, tracksStock, isCafeCategory } from '../lib/format'
-import { Badge, Button, Empty, Field, Icon, Input, Modal, ProductImage, SearchBox, cx, useToast } from '../components/ui'
+import { byMenuOrder, peso, r2, shortId, fmtDateTime, tracksStock } from '../lib/format'
+import { Button, Empty, Field, Icon, Input, Modal, ProductImage, SearchBox, cx, useToast } from '../components/ui'
 
 const CART_KEY = 'cart:v1'
-const MODE_KEY = 'sell-mode'
-const isCafe = (p) => isCafeCategory(p.category)
 
 export default function Sell({ products }) {
   const session = useSession()
@@ -17,24 +13,6 @@ export default function Sell({ products }) {
   const list = products.data || []
   const [search, setSearch] = useState('')
   const [category, setCategory] = useState('All')
-  // Each phone remembers whether it sells for the sari-sari store or the cafe.
-  const [mode, setMode] = useState(() => {
-    try {
-      return localStorage.getItem(MODE_KEY) || 'sari'
-    } catch {
-      return 'sari'
-    }
-  })
-  const chooseMode = (m) => {
-    setMode(m)
-    setCategory('All')
-    setSearch('')
-    try {
-      localStorage.setItem(MODE_KEY, m)
-    } catch {
-      /* ignore */
-    }
-  }
   const [cart, setCart] = useState(() => {
     try {
       return JSON.parse(sessionStorage.getItem(CART_KEY)) || {}
@@ -50,32 +28,23 @@ export default function Sell({ products }) {
   useEffect(() => sessionStorage.setItem(CART_KEY, JSON.stringify(cart)), [cart])
 
   const byId = useMemo(() => new Map(list.map((p) => [p.id, p])), [list])
-  const hasCafe = useMemo(() => list.some(isCafe), [list])
-  const modeList = useMemo(
-    () => (hasCafe ? list.filter((p) => (mode === 'cafe' ? isCafe(p) : !isCafe(p))) : list),
-    [list, hasCafe, mode],
-  )
-  const categories = useMemo(
-    () => ['All', ...new Set(modeList.map((p) => p.category || 'Others'))],
-    [modeList],
-  )
+  const categories = useMemo(() => ['All', ...[...new Set(list.map((p) => p.category || 'Others'))].sort(byMenuOrder)], [list])
   const activeCategory = categories.includes(category) ? category : 'All'
 
   const shown = useMemo(() => {
     const q = search.trim().toLowerCase()
-    return modeList.filter(
+    return list.filter(
       (p) =>
         (activeCategory === 'All' || (p.category || 'Others') === activeCategory) &&
         (!q || p.name.toLowerCase().includes(q) || (p.barcode && p.barcode.includes(q))),
     )
-  }, [modeList, search, activeCategory])
+  }, [list, search, activeCategory])
 
   const lines = Object.entries(cart)
     .map(([id, qty]) => ({ product: byId.get(id), qty }))
     .filter((l) => l.product && l.qty > 0)
   const total = r2(lines.reduce((s, l) => s + l.product.price * l.qty, 0))
   const count = lines.reduce((s, l) => s + l.qty, 0)
-  const countIn = (m) => lines.filter((l) => (m === 'cafe' ? isCafe(l.product) : !isCafe(l.product))).reduce((s, l) => s + l.qty, 0)
 
   const add = (p, n = 1) => {
     const current = cart[p.id] || 0
@@ -121,36 +90,10 @@ export default function Sell({ products }) {
     <div className="lg:flex lg:items-start">
       <div className="min-w-0 flex-1">
       <div className="sticky top-[57px] z-20 space-y-2.5 bg-brand-50/95 px-4 pb-2.5 pt-3 backdrop-blur">
-        {hasCafe && (
-          <div className="grid grid-cols-2 gap-1 rounded-xl bg-brand-100 p-1">
-            {[
-              ['sari', 'Sari-sari'],
-              ['cafe', 'Cafe'],
-            ].map(([m, label]) => {
-              const n = countIn(m)
-              return (
-                <button
-                  key={m}
-                  onClick={() => chooseMode(m)}
-                  aria-pressed={mode === m}
-                  className={cx(
-                    'flex items-center justify-center gap-2 rounded-lg py-2 text-sm font-semibold',
-                    mode === m ? 'bg-white text-brand-900 ring-1 ring-brand-200' : 'text-brand-800/60',
-                  )}
-                >
-                  {label}
-                  {n > 0 && (
-                    <span className="rounded-full bg-brand-700 px-1.5 text-xs font-semibold leading-5 text-white">{n}</span>
-                  )}
-                </button>
-              )
-            })}
-          </div>
-        )}
         <SearchBox
           value={search}
           onChange={setSearch}
-          placeholder={hasCafe && mode === 'cafe' ? 'Search cafe menu…' : 'Search product or barcode…'}
+          placeholder="Search menu…"
         />
         {categories.length > 2 && (
           <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4">
@@ -164,8 +107,8 @@ export default function Sell({ products }) {
       </div>
 
       {list.length === 0 ? (
-        <Empty title="No products yet">
-          {session.isOwner ? 'Go to Inventory to add your first products.' : 'Ask the owner to add products.'}
+        <Empty title="No menu items yet">
+          {session.isOwner ? 'Go to Inventory to load the JacqueNgel menu.' : 'Ask the owner to add the menu.'}
         </Empty>
       ) : shown.length === 0 ? (
         <Empty icon="search" title="No match" />
@@ -316,27 +259,15 @@ function ProductTile({ p, inCart, onAdd, onRemove }) {
 }
 
 function Checkout({ open, inline, onClose, lines, total, onAdd, onClear, onConfirm }) {
-  const [payment, setPayment] = useState('cash')
   const [cash, setCash] = useState('')
-  const [customer, setCustomer] = useState(null)
-  const [paidNow, setPaidNow] = useState('')
 
   useEffect(() => {
-    if (open) {
-      setPayment('cash')
-      setCash('')
-      setCustomer(null)
-      setPaidNow('')
-    }
+    if (open) setCash('')
   }, [open])
 
   const cashNum = cash === '' ? total : Number(cash)
   const change = r2(cashNum - total)
-  const paidNum = Math.min(Number(paidNow) || 0, total)
-  const credit = r2(total - paidNum)
-
-  const canConfirm =
-    lines.length > 0 && (payment === 'cash' ? cashNum >= total : credit <= 0 || (customer && customer.name.trim()))
+  const canConfirm = lines.length > 0 && cashNum >= total
 
   const quick = [...new Set([total, 20, 50, 100, 200, 500, 1000].filter((v) => v >= total))].slice(0, 5)
 
@@ -346,13 +277,13 @@ function Checkout({ open, inline, onClose, lines, total, onAdd, onClear, onConfi
             <span className="text-brand-900/70">Total</span>
             <span className="text-2xl font-semibold text-brand-900">{peso(total)}</span>
           </div>
-          {payment === 'cash' && cashNum >= total && (
+          {cashNum >= total && (
             <div className="flex items-center justify-between rounded-xl bg-emerald-50 px-3 py-2">
               <span className="font-semibold text-emerald-800">Change (sukli)</span>
               <span className="text-2xl font-semibold text-emerald-700">{peso(change)}</span>
             </div>
           )}
-          {payment === 'cash' && cashNum < total && (
+          {cashNum < total && (
             <p className="rounded-xl bg-red-50 px-3 py-2 text-sm font-medium text-red-700">
               Cash is short by {peso(total - cashNum)}
             </p>
@@ -364,10 +295,8 @@ function Checkout({ open, inline, onClose, lines, total, onAdd, onClear, onConfi
             disabled={!canConfirm}
             onClick={() =>
               onConfirm({
-                payment,
+                payment: 'cash',
                 cashReceived: cashNum,
-                customer,
-                paidNow: paidNum,
               })
             }
           >
@@ -410,26 +339,7 @@ function Checkout({ open, inline, onClose, lines, total, onAdd, onClear, onConfi
         </button>
       </div>
 
-      <div className="mt-5 grid grid-cols-2 gap-2 rounded-xl bg-brand-100 p-1">
-        {[
-          ['cash', 'Cash'],
-          ['utang', 'Utang (credit)'],
-        ].map(([k, l]) => (
-          <button
-            key={k}
-            onClick={() => setPayment(k)}
-            className={cx(
-              'rounded-xl py-2.5 font-semibold',
-              payment === k ? 'bg-white text-brand-900 ring-1 ring-brand-200' : 'text-brand-800/60',
-            )}
-          >
-            {l}
-          </button>
-        ))}
-      </div>
-
-      {payment === 'cash' ? (
-        <div className="mt-4 space-y-2">
+        <div className="mt-5 space-y-2">
           <Field label="Cash received">
             <Input
               type="number"
@@ -451,24 +361,6 @@ function Checkout({ open, inline, onClose, lines, total, onAdd, onClear, onConfi
             ))}
           </div>
         </div>
-      ) : (
-        <div className="mt-4 space-y-3">
-          <CustomerPicker value={customer} onChange={setCustomer} />
-          <Field label="Paid now (optional)" hint="Leave blank if the whole amount is utang.">
-            <Input
-              type="number"
-              inputMode="decimal"
-              placeholder="0.00"
-              value={paidNow}
-              onChange={(e) => setPaidNow(e.target.value)}
-            />
-          </Field>
-          <div className="flex items-center justify-between rounded-xl bg-amber-50 px-3 py-2">
-            <span className="font-semibold text-amber-900">Added to utang</span>
-            <span className="text-xl font-semibold text-amber-800">{peso(credit)}</span>
-          </div>
-        </div>
-      )}
     </>
   )
 
@@ -488,7 +380,7 @@ function Checkout({ open, inline, onClose, lines, total, onAdd, onClear, onConfi
                 <Icon name="cart" size={26} />
               </div>
               <p className="font-medium text-brand-900">No items yet</p>
-              <p className="text-sm">Tap products to add them here.</p>
+              <p className="text-sm">Tap menu items to add them here.</p>
             </div>
           )}
         </div>
@@ -501,63 +393,6 @@ function Checkout({ open, inline, onClose, lines, total, onAdd, onClear, onConfi
     <Modal open={open} onClose={onClose} title="Checkout" footer={footer}>
       {body}
     </Modal>
-  )
-}
-
-function CustomerPicker({ value, onChange }) {
-  const customers = useLive(query(collection(db, 'customers'), orderBy('nameLower')), []).data || []
-  const [text, setText] = useState('')
-  const q = text.trim().toLowerCase()
-  const matches = q ? customers.filter((c) => c.name.toLowerCase().includes(q)).slice(0, 6) : customers.slice(0, 6)
-  const exact = customers.find((c) => c.name.toLowerCase() === q)
-
-  if (value) {
-    return (
-      <div className="flex items-center justify-between rounded-xl bg-brand-50 px-3 py-2.5 ring-1 ring-brand-200">
-        <div>
-          <p className="font-semibold text-brand-900">{value.name}</p>
-          <p className="text-xs text-brand-900/60">
-            {value.id ? `Current utang: ${peso(value.balance)}` : 'New customer'}
-          </p>
-        </div>
-        <button onClick={() => onChange(null)} className="text-sm font-semibold text-brand-600">
-          Change
-        </button>
-      </div>
-    )
-  }
-
-  return (
-    <div className="space-y-2">
-      <Field label="Customer">
-        <SearchBox value={text} onChange={setText} placeholder="Search or type a new name…" />
-      </Field>
-      <div className="divide-y divide-brand-200/60 overflow-hidden rounded-xl ring-1 ring-brand-200/70">
-        {matches.map((c) => (
-          <button
-            key={c.id}
-            onClick={() => onChange(c)}
-            className="flex w-full items-center justify-between bg-white px-3 py-2.5 text-left hover:bg-brand-50"
-          >
-            <span className="font-medium">{c.name}</span>
-            <span className={cx('text-sm', c.balance > 0 ? 'text-amber-700' : 'text-brand-900/40')}>
-              {peso(c.balance)}
-            </span>
-          </button>
-        ))}
-        {q && !exact && (
-          <button
-            onClick={() => onChange({ name: text.trim() })}
-            className="flex w-full items-center gap-2 bg-white px-3 py-2.5 text-left font-semibold text-brand-700 hover:bg-brand-50"
-          >
-            <Icon name="plus" size={16} /> Add “{text.trim()}” as new customer
-          </button>
-        )}
-        {!q && customers.length === 0 && (
-          <p className="bg-white px-3 py-2.5 text-sm text-brand-900/50">Type a name to add the first customer.</p>
-        )}
-      </div>
-    </div>
   )
 }
 
@@ -580,17 +415,8 @@ function Receipt({ sale, onClose }) {
         <div className="mx-auto mb-2 flex h-14 w-14 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
           <Icon name="check" size={30} />
         </div>
-        {sale.payment === 'cash' ? (
-          <>
-            <p className="text-sm text-brand-900/60">Give change</p>
-            <p className="text-4xl font-semibold text-emerald-700">{peso(sale.change)}</p>
-          </>
-        ) : (
-          <>
-            <p className="text-sm text-brand-900/60">Added to {sale.customerName || 'customer'}'s utang</p>
-            <p className="text-4xl font-semibold text-amber-700">{peso(sale.creditAmount)}</p>
-          </>
-        )}
+        <p className="text-sm text-brand-900/60">Give change</p>
+        <p className="text-4xl font-semibold text-emerald-700">{peso(sale.change)}</p>
       </div>
       <div className="mt-5 rounded-2xl bg-brand-50 p-4 font-mono text-sm tabular-nums">
         <div className="mb-2 flex justify-between text-xs text-brand-900/60">
@@ -609,31 +435,14 @@ function Receipt({ sale, onClose }) {
           <span>TOTAL</span>
           <span>{peso(sale.total)}</span>
         </div>
-        {sale.payment === 'cash' ? (
-          <>
-            <div className="flex justify-between">
-              <span>Cash</span>
-              <span>{peso(sale.cashReceived)}</span>
-            </div>
-            <div className="flex justify-between">
-              <span>Change</span>
-              <span>{peso(sale.change)}</span>
-            </div>
-          </>
-        ) : (
-          <>
-            {sale.paid > 0 && (
-              <div className="flex justify-between">
-                <span>Paid</span>
-                <span>{peso(sale.paid)}</span>
-              </div>
-            )}
-            <div className="flex justify-between">
-              <span>Utang</span>
-              <span>{peso(sale.creditAmount)}</span>
-            </div>
-          </>
-        )}
+        <div className="flex justify-between">
+          <span>Cash</span>
+          <span>{peso(sale.cashReceived)}</span>
+        </div>
+        <div className="flex justify-between">
+          <span>Change</span>
+          <span>{peso(sale.change)}</span>
+        </div>
       </div>
     </Modal>
   )

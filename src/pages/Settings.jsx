@@ -50,15 +50,15 @@ function StoreSettings() {
       { name: name.trim(), lowStockDefault: Number(low) || 0, updatedAt: serverTimestamp() },
       { merge: true },
     ).catch((err) => toast(`Save failed: ${err.code}`, 'error'))
-    toast('Store settings saved')
+    toast('Café settings saved')
   }
   return (
-    <Section title="Store">
+    <Section title="Café">
       <form onSubmit={save} className="space-y-3">
-        <Field label="Store name">
+        <Field label="Café name">
           <Input value={name} onChange={(e) => setName(e.target.value)} required />
         </Field>
-        <Field label="Default low-stock alert" hint="Used when adding new products.">
+        <Field label="Default low-stock alert" hint="Used for items whose stock you count, like bottled water.">
           <Input type="number" inputMode="numeric" min="0" value={low} onChange={(e) => setLow(e.target.value)} />
         </Field>
         <Button type="submit" disabled={!dirty} className="w-full">
@@ -87,7 +87,7 @@ function Staff() {
           }
         : {
             title: `Change ${u.name} to cashier?`,
-            message: 'They will only be able to sell, record utang payments and view stock.',
+            message: 'They will only be able to sell and view the menu.',
             confirmText: 'Make cashier',
           },
     )
@@ -239,7 +239,7 @@ function AddStaff({ onClose }) {
         <p className="text-sm text-brand-900/70">
           {f.role === 'owner'
             ? 'Owners have full access: prices, inventory, reports, voiding sales and managing staff.'
-            : 'Cashiers can sell, record utang payments and view stock. They can’t change prices, edit inventory or see reports.'}
+            : 'Cashiers can sell and view the menu. They can’t change prices, edit inventory or see reports.'}
         </p>
         <Field label="Name">
           <Input value={f.name} onChange={set('name')} required autoFocus />

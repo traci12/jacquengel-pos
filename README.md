@@ -1,23 +1,22 @@
 # JacqueNgel POS
 
-Point-of-sale, inventory and utang (credit) tracker for a sari-sari store.
+Point-of-sale, menu and sales reports for JacqueNgel Café.
 Built with React + Vite + Tailwind, backed by Firebase (Auth + Firestore), hosted on Firebase Hosting.
 
 **Live app:** https://jacquengel-pos.web.app
 
 ## Features
 
-- **Sell** – tap products to add to cart, cash checkout with automatic sukli (change), quick cash buttons, receipt view.
-- **Utang** – sell on credit to a customer (with optional partial payment), record payments, full per-customer history, total outstanding.
-- **Inventory** – products with price, cost (puhunan), stock and low-stock alerts; restock, physical stock count / spoilage, stock history.
-- **Reports** (owner) – sales, gross profit and margin, cash vs utang, sales per day, best sellers, sales per cashier, restock list, void a sale (returns stock and reverses utang).
-- **Roles** – *Owner* has full access. *Cashier* can sell, add customers, record utang payments and view stock, but cannot change prices or inventory, or see reports. Enforced by `firestore.rules`.
-- **Works offline** – sales, payments and restocks made without signal are saved on the phone and synced automatically when the connection returns.
+- **Sell** – tap menu items to add to the order, cash checkout with automatic sukli (change), quick cash buttons, receipt view.
+- **Inventory** – the café menu with price and cost (puhunan), grouped by menu section; one tap loads the full JacqueNgel menu. Drinks and food are *made to order* (no stock counting); items like bottled water can still track stock with low-stock alerts, restock and stock count.
+- **Reports** (owner) – sales, gross profit and margin, sales per day, best sellers, sales per cashier, restock list for counted items, void a sale.
+- **Roles** – *Owner* has full access. *Cashier* can sell and view the menu, but cannot change prices or inventory, or see reports. Enforced by `firestore.rules`.
+- **Works offline** – sales and restocks made without signal are saved on the phone and synced automatically when the connection returns.
 - **Installable** – open the site on a phone and choose *Add to Home Screen*.
 
 ## First-time setup
 
-1. Open the live app. The first screen is **Set up your store**: this creates the owner account (only works once).
+1. Open the live app. The first screen is **Set up your café**: this creates the owner account (only works once).
 2. Go to **Inventory → Add product** to add your products.
 3. Go to **Settings → Staff → + Cashier** to create cashier logins.
 
