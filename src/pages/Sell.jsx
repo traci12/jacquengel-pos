@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSession } from '../lib/data'
-import { createSale } from '../lib/ops'
+import { PESOS_PER_POINT, cleanRewardCode, createSale, getRewardCard } from '../lib/ops'
 import { useMedia, WIDE } from '../lib/useMedia'
 import { byMenuOrder, peso, r2, shortId, fmtDateTime, tracksStock } from '../lib/format'
 import { Button, Empty, Field, Icon, Input, Modal, ProductImage, SearchBox, cx, useToast } from '../components/ui'
@@ -258,12 +258,45 @@ function ProductTile({ p, inCart, onAdd, onRemove }) {
   )
 }
 
-function Checkout({ open, inline, onClose, lines, total, onAdd, onClear, onConfirm }) {
+function Checkout({ open, inline, onClose, lines, total: gross, onAdd, onClear, onConfirm }) {
   const [cash, setCash] = useState('')
+  const [code, setCode] = useState('')
+  const [card, setCard] = useState(null)
+  const [checking, setChecking] = useState(false)
+  const [cardError, setCardError] = useState('')
+  const [use, setUse] = useState('')
 
   useEffect(() => {
-    if (open) setCash('')
+    if (open) {
+      setCash('')
+      setCode('')
+      setCard(null)
+      setCardError('')
+      setUse('')
+    }
   }, [open])
+
+  const checkCard = async () => {
+    const c = cleanRewardCode(code)
+    if (c.length < 3) return setCardError('Enter the code on the reward card.')
+    setChecking(true)
+    setCardError('')
+    try {
+      setCard(await getRewardCard(c))
+      setUse('')
+    } catch (e) {
+      setCardError(`Could not check the card: ${e.code || e.message}`)
+    } finally {
+      setChecking(false)
+    }
+  }
+
+  const maxUse = card ? Math.max(0, Math.min(Math.floor(card.points || 0), Math.floor(gross))) : 0
+  const redeem = card ? Math.max(0, Math.min(Math.floor(Number(use) || 0), maxUse)) : 0
+  const total = r2(gross - redeem)
+  const willEarn = card ? Math.floor(((card.carry || 0) + total) / PESOS_PER_POINT) : 0
+  // A typed code that hasn't been checked yet is checked when the sale is completed.
+  const cardPending = cleanRewardCode(code) !== '' && (!card || card.code !== cleanRewardCode(code))
 
   const cashNum = cash === '' ? total : Number(cash)
   const change = r2(cashNum - total)
@@ -273,6 +306,14 @@ function Checkout({ open, inline, onClose, lines, total, onAdd, onClear, onConfi
 
   const footer = (
         <div className="space-y-2 pb-2">
+          {redeem > 0 && (
+            <div className="flex items-center justify-between text-sm text-brand-900/70">
+              <span>
+                {peso(gross)} − {redeem} reward {redeem === 1 ? 'point' : 'points'}
+              </span>
+              <span className="font-semibold text-emerald-700">−{peso(redeem)}</span>
+            </div>
+          )}
           <div className="flex items-center justify-between">
             <span className="text-brand-900/70">Total</span>
             <span className="text-2xl font-semibold text-brand-900">{peso(total)}</span>
@@ -292,11 +333,12 @@ function Checkout({ open, inline, onClose, lines, total, onAdd, onClear, onConfi
             size="lg"
             variant="success"
             className="w-full"
-            disabled={!canConfirm}
+            disabled={!canConfirm || checking || cardPending}
             onClick={() =>
               onConfirm({
                 payment: 'cash',
                 cashReceived: cashNum,
+                reward: card ? { card, redeem } : null,
               })
             }
           >
@@ -340,6 +382,59 @@ function Checkout({ open, inline, onClose, lines, total, onAdd, onClear, onConfi
       </div>
 
         <div className="mt-5 space-y-2">
+          <Field label="Reward card (optional)">
+            <div className="flex gap-2">
+              <Input
+                placeholder="Card code"
+                autoCapitalize="characters"
+                autoComplete="off"
+                value={code}
+                onChange={(e) => {
+                  setCode(e.target.value)
+                  setCardError('')
+                }}
+                onKeyDown={(e) => e.key === 'Enter' && checkCard()}
+              />
+              <Button variant="secondary" onClick={checkCard} disabled={checking || !code.trim()}>
+                {checking ? 'Checking…' : 'Check'}
+              </Button>
+            </div>
+          </Field>
+          {cardError && <p className="text-sm font-medium text-red-700">{cardError}</p>}
+          {cardPending && !cardError && !checking && (
+            <p className="text-sm text-brand-900/60">Tap Check to load this card before completing the sale.</p>
+          )}
+          {card && !cardPending && (
+            <div className="space-y-2 rounded-xl bg-brand-50 p-3 text-sm text-brand-900 ring-1 ring-brand-200">
+              <div className="flex items-center justify-between">
+                <span className="font-semibold">Card {card.code}</span>
+                <span>
+                  <b className="text-lg">{card.points || 0}</b> {card.points === 1 ? 'point' : 'points'}
+                </span>
+              </div>
+              <p className="text-brand-900/70">
+                {card.isNew
+                  ? 'New card — it starts with this sale.'
+                  : `${peso(card.carry || 0)} saved toward the next point.`}{' '}
+                This sale earns <b>{willEarn}</b> {willEarn === 1 ? 'point' : 'points'}.
+              </p>
+              {maxUse > 0 && (
+                <div className="flex items-center gap-2">
+                  <Input
+                    type="number"
+                    inputMode="numeric"
+                    placeholder="Points to use"
+                    value={use}
+                    onChange={(e) => setUse(e.target.value)}
+                  />
+                  <Button variant="secondary" onClick={() => setUse(String(maxUse))}>
+                    Use {maxUse}
+                  </Button>
+                </div>
+              )}
+              {Number(use) > maxUse && <p className="text-xs text-red-700">Only {maxUse} points can be used here.</p>}
+            </div>
+          )}
           <Field label="Cash received">
             <Input
               type="number"
@@ -443,6 +538,28 @@ function Receipt({ sale, onClose }) {
           <span>Change</span>
           <span>{peso(sale.change)}</span>
         </div>
+        {sale.rewardCode && (
+          <div className="mt-2 border-t border-dashed border-brand-300 pt-2">
+            <div className="flex justify-between">
+              <span>Card {sale.rewardCode}</span>
+              <span>{sale.rewardPointsAfter} pts</span>
+            </div>
+            {sale.rewardRedeemed > 0 && (
+              <div className="flex justify-between">
+                <span>Points used</span>
+                <span>−{sale.rewardRedeemed}</span>
+              </div>
+            )}
+            <div className="flex justify-between">
+              <span>Points earned</span>
+              <span>+{sale.rewardEarned}</span>
+            </div>
+            <div className="flex justify-between">
+              <span>Toward next point</span>
+              <span>{peso(sale.rewardCarryAfter)}</span>
+            </div>
+          </div>
+        )}
       </div>
     </Modal>
   )

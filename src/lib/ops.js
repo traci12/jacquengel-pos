@@ -1,4 +1,4 @@
-import { collection, doc, increment, serverTimestamp, writeBatch } from 'firebase/firestore'
+import { collection, doc, getDoc, increment, serverTimestamp, writeBatch } from 'firebase/firestore'
 import { db } from '../firebase'
 import { dayKey, r2, tracksStock } from './format'
 
@@ -8,12 +8,24 @@ import { dayKey, r2, tracksStock } from './format'
  * The returned `done` promise resolves once the server has the data.
  */
 
+/** Reward cards: every ₱100 paid earns 1 point; 1 point = ₱1 off. */
+export const PESOS_PER_POINT = 100
+
+/** Cleans a typed or scanned card code: no spaces, uppercase. */
+export const cleanRewardCode = (code) => (code || '').toUpperCase().replace(/[^A-Z0-9-]/g, '')
+
+/** Reads a card; a code never seen before is a new, empty card. */
+export async function getRewardCard(code) {
+  const snap = await getDoc(doc(db, 'rewards', code))
+  return snap.exists() ? { code, isNew: false, ...snap.data() } : { code, isNew: true, points: 0, carry: 0 }
+}
+
 const who = (session) => ({
   by: session.user.uid,
   byName: session.profile.name || session.user.email,
 })
 
-export function createSale({ cart, payment, cashReceived, customer, paidNow, session }) {
+export function createSale({ cart, payment, cashReceived, customer, paidNow, reward, session }) {
   const batch = writeBatch(db)
   const saleRef = doc(collection(db, 'sales'))
 
@@ -27,7 +39,10 @@ export function createSale({ cart, payment, cashReceived, customer, paidNow, ses
     ...(tracksStock(product) ? {} : { madeToOrder: true }),
     subtotal: r2(product.price * qty),
   }))
-  const total = r2(items.reduce((s, i) => s + i.subtotal, 0))
+  const gross = r2(items.reduce((s, i) => s + i.subtotal, 0))
+  // Points used come off the bill (1 point = ₱1).
+  const redeemed = reward ? Math.max(0, Math.min(Math.floor(reward.redeem || 0), reward.card.points || 0, Math.floor(gross))) : 0
+  const total = r2(gross - redeemed)
   const costTotal = r2(items.reduce((s, i) => s + i.cost * i.qty, 0))
 
   let creditAmount = 0
@@ -75,8 +90,55 @@ export function createSale({ cart, payment, cashReceived, customer, paidNow, ses
     })
   }
 
+  let rewardFields = {}
+  if (reward) {
+    // Only the cash part earns points; pesos short of ₱100 carry over.
+    const carryBefore = r2(reward.card.carry || 0)
+    const pool = r2(carryBefore + total)
+    const earned = Math.floor(pool / PESOS_PER_POINT)
+    const carryAfter = r2(pool - earned * PESOS_PER_POINT)
+    const pointsAfter = (reward.card.points || 0) - redeemed + earned
+    const cardRef = doc(db, 'rewards', reward.card.code)
+    batch.set(
+      cardRef,
+      {
+        code: reward.card.code,
+        points: increment(earned - redeemed),
+        carry: carryAfter,
+        totalSpent: increment(total),
+        visits: increment(1),
+        updatedAt: serverTimestamp(),
+        ...(reward.card.isNew ? { createdAt: serverTimestamp() } : {}),
+      },
+      { merge: true },
+    )
+    batch.set(doc(collection(cardRef, 'history')), {
+      type: 'sale',
+      saleId: saleRef.id,
+      spent: total,
+      earned,
+      redeemed,
+      carryBefore,
+      carryAfter,
+      pointsAfter,
+      ...who(session),
+      createdAt: serverTimestamp(),
+      clientAt: Date.now(),
+    })
+    rewardFields = {
+      rewardCode: reward.card.code,
+      rewardEarned: earned,
+      rewardRedeemed: redeemed,
+      rewardCarryBefore: carryBefore,
+      rewardCarryAfter: carryAfter,
+      rewardPointsAfter: pointsAfter,
+    }
+  }
+
   const sale = {
     items,
+    gross,
+    ...rewardFields,
     itemCount: items.reduce((s, i) => s + i.qty, 0),
     total,
     costTotal,
@@ -109,7 +171,9 @@ export function createSale({ cart, payment, cashReceived, customer, paidNow, ses
   return { saleId: saleRef.id, sale: { ...sale, id: saleRef.id, createdAt: new Date() }, done }
 }
 
-export function voidSale({ sale, productIds, session, reason }) {
+export async function voidSale({ sale, productIds, session, reason }) {
+  // Read the card first so its points and leftover pesos can be put back.
+  const card = sale.rewardCode ? await getRewardCard(sale.rewardCode).catch(() => null) : null
   const batch = writeBatch(db)
   batch.update(doc(db, 'sales', sale.id), {
     voided: true,
@@ -131,6 +195,32 @@ export function voidSale({ sale, productIds, session, reason }) {
       type: 'void',
       amount: sale.creditAmount,
       saleId: sale.id,
+      note: `Sale voided${reason ? `: ${reason}` : ''}`,
+      ...who(session),
+      createdAt: serverTimestamp(),
+      clientAt: Date.now(),
+    })
+  }
+  if (card && !card.isNew) {
+    const cardRef = doc(db, 'rewards', sale.rewardCode)
+    const earned = sale.rewardEarned || 0
+    const redeemed = sale.rewardRedeemed || 0
+    // Undo this sale's pesos: take its change in leftover back out, borrowing a point if needed.
+    let carry = r2((card.carry || 0) - ((sale.rewardCarryAfter || 0) - (sale.rewardCarryBefore || 0)))
+    let pointFix = 0
+    while (carry < 0) { carry = r2(carry + PESOS_PER_POINT); pointFix -= 1 }
+    while (carry >= PESOS_PER_POINT) { carry = r2(carry - PESOS_PER_POINT); pointFix += 1 }
+    batch.update(cardRef, {
+      points: increment(redeemed - earned + pointFix),
+      carry,
+      totalSpent: increment(-(sale.total || 0)),
+      updatedAt: serverTimestamp(),
+    })
+    batch.set(doc(collection(cardRef, 'history')), {
+      type: 'void',
+      saleId: sale.id,
+      earned: -earned,
+      redeemed: -redeemed,
       note: `Sale voided${reason ? `: ${reason}` : ''}`,
       ...who(session),
       createdAt: serverTimestamp(),
