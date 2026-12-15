@@ -100,7 +100,7 @@ export default function Sell({ products }) {
   return (
     <div className="lg:flex lg:items-start">
       <div className="min-w-0 flex-1">
-      <div className="sticky top-[57px] z-20 space-y-2.5 bg-brand-50/95 px-4 pb-2.5 pt-3 backdrop-blur">
+      <div className="sticky top-[57px] z-20 lg:top-0 space-y-2.5 bg-brand-50/95 px-4 pb-2.5 pt-3 backdrop-blur">
         <SearchBox
           value={search}
           onChange={setSearch}
@@ -508,7 +508,7 @@ function Checkout({ open, inline, onClose, lines, total: gross, onAdd, onClear, 
 
   if (inline) {
     return (
-      <aside className="sticky top-[57px] flex h-[calc(100dvh-57px)] w-[380px] shrink-0 flex-col border-l border-brand-200/70 bg-surface xl:w-[420px]">
+      <aside className="sticky top-[57px] flex h-[calc(100dvh-57px)] lg:top-0 lg:h-dvh w-[380px] shrink-0 flex-col border-l border-brand-200/70 bg-surface xl:w-[420px]">
         <div className="flex items-center justify-between px-5 pb-2 pt-4">
           <h2 className="text-lg font-semibold tracking-tight">Current sale</h2>
           {lines.length > 0 && <span className="text-sm text-brand-900/50">{lines.reduce((s, l) => s + l.qty, 0)} items</span>}

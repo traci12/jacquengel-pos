@@ -152,8 +152,8 @@ function Shell({ user, profile }) {
   return (
     <SessionContext.Provider value={session}>
       <div className={cx('mx-auto flex min-h-full max-w-3xl flex-col lg:max-w-none', navWide ? 'lg:pl-[236px]' : 'lg:pl-[104px]')}>
-        <header className="sticky top-0 z-30 flex items-center gap-3 border-b border-brand-200/70 bg-surface/90 px-4 pb-2.5 pt-[max(env(safe-area-inset-top),0.625rem)] backdrop-blur">
-          <img src="/logo-192.png" alt="" className="h-9 w-9 lg:hidden" />
+        <header className="sticky top-0 z-30 flex lg:hidden items-center gap-3 border-b border-brand-200/70 bg-surface/90 px-4 pb-2.5 pt-[max(env(safe-area-inset-top),0.625rem)] backdrop-blur">
+          <img src="/logo-192.png" alt="" className="h-9 w-9" />
           <div className="min-w-0 flex-1">
             <h1 className="truncate text-[17px] font-semibold leading-tight tracking-tight">{storeName}</h1>
             <p className="truncate text-xs text-brand-900/50">
@@ -183,7 +183,26 @@ function Shell({ user, profile }) {
           )}
         >
           <nav className="flex flex-1 flex-col gap-1 overflow-y-auto rounded-[28px] bg-[#1b1c21] px-3 py-5 shadow-lg">
-            <img src="/logo-192.png" alt="" className={cx('mb-4 h-11 w-11', navWide ? 'ml-2' : 'mx-auto')} />
+            <div
+              className={cx('mb-4 flex items-center gap-3', navWide ? 'px-1' : 'justify-center')}
+              title={navWide ? undefined : `${storeName} · ${profile.name}, ${isOwner ? 'owner' : 'cashier'}`}
+            >
+              <span className="relative shrink-0">
+                <img src="/logo-192.png" alt="" className="h-11 w-11" />
+                {!online && (
+                  <span className="absolute -right-0.5 -top-0.5 h-3 w-3 rounded-full bg-amber-400 ring-2 ring-[#1b1c21]" title="Offline" />
+                )}
+              </span>
+              {navWide && (
+                <div className="min-w-0">
+                  <p className="truncate text-[15px] font-semibold leading-tight text-white">{storeName}</p>
+                  <p className="truncate text-xs text-white/50">
+                    {profile.name}, {isOwner ? 'owner' : 'cashier'}
+                  </p>
+                  {!online && <p className="text-xs font-semibold text-amber-400">Offline</p>}
+                </div>
+              )}
+            </div>
             {tabs.map((t) => {
               const on = tab === t.id
               return (
