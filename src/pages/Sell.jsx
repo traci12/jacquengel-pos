@@ -429,19 +429,25 @@ function Checkout({ open, inline, onClose, lines, total: gross, onAdd, onClear, 
                 {peso(card.carry || 0)} saved toward the next point.{' '}
                 This sale earns <b>{willEarn}</b> {willEarn === 1 ? 'point' : 'points'}.
               </p>
-              {maxUse > 0 && (
+              <Field label="Points to use (1 point = ₱1 off)">
                 <div className="flex items-center gap-2">
                   <Input
                     type="number"
                     inputMode="numeric"
-                    placeholder="Points to use"
+                    min="0"
+                    max={maxUse}
+                    placeholder={maxUse > 0 ? `0 – ${maxUse}` : 'No points yet'}
                     value={use}
+                    disabled={maxUse === 0}
                     onChange={(e) => setUse(e.target.value)}
                   />
-                  <Button variant="secondary" onClick={() => setUse(String(maxUse))}>
-                    Use {maxUse}
+                  <Button variant="secondary" disabled={maxUse === 0} onClick={() => setUse(String(maxUse))}>
+                    Use all
                   </Button>
                 </div>
+              </Field>
+              {maxUse === 0 && (
+                <p className="text-xs text-brand-900/60">This card has no points to use yet. Every ₱100 paid earns 1 point.</p>
               )}
               {Number(use) > maxUse && <p className="text-xs text-red-700">Only {maxUse} points can be used here.</p>}
             </div>
