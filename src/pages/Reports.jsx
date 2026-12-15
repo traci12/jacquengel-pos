@@ -237,7 +237,7 @@ export default function Reports({ products }) {
 
 function Card({ label, value, tone, big }) {
   return (
-    <div className="rounded-2xl bg-white p-3 ring-1 ring-brand-200/70">
+    <div className="rounded-2xl bg-surface p-3 ring-1 ring-brand-200/70">
       <p className="text-xs font-medium text-brand-900/55">{label}</p>
       <p className={cx('font-semibold', big ? 'text-2xl' : 'text-lg', tone || 'text-brand-900')}>{value}</p>
     </div>
@@ -246,7 +246,7 @@ function Card({ label, value, tone, big }) {
 
 function Section({ title, children }) {
   return (
-    <section className="rounded-2xl bg-white p-4 ring-1 ring-brand-200/70">
+    <section className="rounded-2xl bg-surface p-4 ring-1 ring-brand-200/70">
       <h3 className="mb-2 text-[15px] font-semibold tracking-tight text-brand-900">{title}</h3>
       {children}
     </section>

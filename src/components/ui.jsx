@@ -7,12 +7,12 @@ export function Button({ variant = 'primary', size = 'md', className, ...props }
     'inline-flex items-center justify-center gap-2 rounded-xl font-semibold transition-colors active:opacity-80 disabled:opacity-40 disabled:pointer-events-none'
   const sizes = { sm: 'px-3 py-1.5 text-sm', md: 'px-4 py-2.5', lg: 'px-5 py-3.5 text-base' }
   const variants = {
-    primary: 'bg-brand-700 text-white hover:bg-brand-800',
+    primary: 'bg-brand-700 text-[#0f1512] hover:bg-[#34c486]',
     secondary: 'bg-tint-100 text-brand-800 hover:bg-tint-200',
-    outline: 'bg-white text-brand-900 ring-1 ring-inset ring-brand-200 hover:bg-brand-50',
-    danger: 'bg-[#b5524a] text-white hover:bg-[#9e463f]',
+    outline: 'bg-surface text-brand-900 ring-1 ring-inset ring-brand-200 hover:bg-brand-50',
+    danger: 'bg-[#d9645a] text-white hover:bg-[#c4574e]',
     ghost: 'text-brand-700 hover:bg-brand-100',
-    success: 'bg-[#4f7a63] text-white hover:bg-[#436a55]',
+    success: 'bg-[#3ddc97] text-[#0f1512] hover:bg-[#34c486]',
   }
   return <button className={cx(base, sizes[size], variants[variant], className)} {...props} />
 }
@@ -54,12 +54,12 @@ export function Modal({ open, onClose, title, children, footer, wide }) {
 
   if (!open) return null
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-brand-900/25 sm:items-center" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 sm:items-center" onClick={onClose}>
       <div
         role="dialog"
         aria-modal="true"
         className={cx(
-          'animate-sheet flex max-h-[92dvh] w-full flex-col rounded-t-[1.75rem] bg-white sm:rounded-3xl',
+          'animate-sheet flex max-h-[92dvh] w-full flex-col rounded-t-[1.75rem] bg-surface sm:rounded-3xl',
           wide ? 'sm:max-w-2xl' : 'sm:max-w-md',
         )}
         onClick={(e) => e.stopPropagation()}
@@ -188,7 +188,7 @@ export function ToastProvider({ children }) {
             key={t.id}
             className={cx(
               'animate-sheet pointer-events-auto max-w-sm rounded-xl px-4 py-2.5 text-sm font-medium',
-              t.tone === 'error' ? 'bg-[#b5524a] text-white' : 'bg-brand-900 text-white',
+              t.tone === 'error' ? 'bg-[#d9645a] text-white' : 'bg-[#2e3038] text-white ring-1 ring-white/10',
             )}
           >
             {t.message}
@@ -232,12 +232,12 @@ export function useConfirm() {
 /* ─── Product photo with placeholder ─────────────────────────────────────── */
 
 const SWATCHES = [
-  ['#f3eae2', '#9a7660'],
-  ['#e9efe7', '#6b8a6e'],
-  ['#f4ecd9', '#a07f3c'],
-  ['#e8edf2', '#6a7f92'],
-  ['#f2e6e6', '#9b6a6a'],
-  ['#ece8f1', '#7d6f92'],
+  ['#2a2520', '#c9a58a'],
+  ['#1f2a23', '#8fc4a0'],
+  ['#2c2718', '#d6b46a'],
+  ['#1f252c', '#94aec4'],
+  ['#2c2122', '#d09a9a'],
+  ['#26222d', '#b3a3cc'],
 ]
 const swatchFor = (key = '') => {
   let h = 0

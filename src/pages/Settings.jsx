@@ -27,7 +27,7 @@ export default function Settings() {
 
 function Section({ title, children, action }) {
   return (
-    <section className="rounded-2xl bg-white p-4 ring-1 ring-brand-200/70">
+    <section className="rounded-2xl bg-surface p-4 ring-1 ring-brand-200/70">
       <div className="mb-3 flex items-center justify-between">
         <h3 className="text-[15px] font-semibold tracking-tight text-brand-900">{title}</h3>
         {action}
@@ -229,7 +229,7 @@ function AddStaff({ onClose }) {
               onClick={() => setF({ ...f, role: k })}
               className={cx(
                 'rounded-xl py-2 font-semibold',
-                f.role === k ? 'bg-white text-brand-900 ring-1 ring-brand-200' : 'text-brand-800/60',
+                f.role === k ? 'bg-surface text-brand-900 ring-1 ring-brand-200' : 'text-brand-800/60',
               )}
             >
               {l}

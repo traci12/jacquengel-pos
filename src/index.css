@@ -4,45 +4,48 @@
   --font-sans: "Onest", system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-display: "Onest", system-ui, -apple-system, "Segoe UI", sans-serif;
 
-  /* Neutrals (warm grey) + muted coffee taken from the JacqueNgel logo */
-  --color-brand-50: #f7f6f4;   /* page */
-  --color-brand-100: #efedea;  /* fills */
-  --color-brand-200: #e5e2dd;  /* lines */
-  --color-brand-300: #d3cdc6;
-  --color-brand-400: #aaa096;  /* muted icons */
-  --color-brand-500: #8d7868;
-  --color-brand-600: #7d5a45;  /* links */
-  --color-brand-700: #6b4a37;  /* primary */
-  --color-brand-800: #553a2b;
-  --color-brand-900: #2c2723;  /* ink */
+  /* Dark theme to match the side menu: charcoal surfaces, mint-green accent.
+     brand-50 = page, surface = cards, 100/200 = fills/lines, 900 = text. */
+  --color-surface: #1b1c21;
+  --color-brand-50: #111216;   /* page */
+  --color-brand-100: #25262c;  /* fills */
+  --color-brand-200: #2e3038;  /* lines */
+  --color-brand-300: #3a3c45;
+  --color-brand-400: #6f727c;  /* muted icons */
+  --color-brand-500: #8b8e97;
+  --color-brand-600: #3ddc97;  /* links / accent */
+  --color-brand-700: #3ddc97;  /* primary */
+  --color-brand-800: #e6e7ea;  /* strong text on tints */
+  --color-brand-900: #f2f3f5;  /* ink */
 
-  /* Muted status colours (replace Tailwind's brighter defaults) */
-  --color-emerald-50: #eef4f0;
-  --color-emerald-100: #dce9e0;
-  --color-emerald-400: #86b39a;
-  --color-emerald-600: #4f7a63;
-  --color-emerald-700: #3f6a53;
-  --color-emerald-800: #345744;
-  --color-amber-50: #fbf6ea;
-  --color-amber-100: #f4e8cc;
-  --color-amber-200: #ead7aa;
-  --color-amber-400: #dcb061;
-  --color-amber-700: #94661f;
-  --color-amber-800: #7b5418;
-  --color-amber-900: #5f4114;
-  --color-red-50: #fbefed;
-  --color-red-100: #f5dcd8;
-  --color-red-400: #d68c84;
-  --color-red-600: #b5524a;
-  --color-red-700: #9e463f;
+  /* Status colours for dark surfaces */
+  --color-emerald-50: #17291f;
+  --color-emerald-100: #1d3a2c;
+  --color-emerald-400: #3ddc97;
+  --color-emerald-600: #34c486;
+  --color-emerald-700: #4fe0a2;
+  --color-emerald-800: #7aeab9;
+  --color-amber-50: #2f2716;
+  --color-amber-100: #3d3219;
+  --color-amber-200: #5c4920;
+  --color-amber-400: #e0b04f;
+  --color-amber-700: #f2c46b;
+  --color-amber-800: #f5d08a;
+  --color-amber-900: #f8dca5;
+  --color-red-50: #33191a;
+  --color-red-100: #442022;
+  --color-red-400: #e07a72;
+  --color-red-600: #f0857c;
+  --color-red-700: #ff9a90;
 
-  /* Coffee tint for selected states */
-  --color-tint-50: #faf6f2;
-  --color-tint-100: #f3eae2;
-  --color-tint-200: #e7d7ca;
+  /* Mint tint for selected states */
+  --color-tint-50: #182520;
+  --color-tint-100: #1d3329;
+  --color-tint-200: #24453a;
 }
 
 html, body, #root { height: 100%; }
+html { color-scheme: dark; }
 body {
   margin: 0;
   background: var(--color-brand-50);
@@ -69,7 +72,7 @@ input[type="number"] { -moz-appearance: textfield; }
 }
 .field::placeholder { color: var(--color-brand-400); }
 .field:focus {
-  background: white;
+  background: var(--color-brand-200);
   border-color: var(--color-brand-600);
 }
 
@@ -80,7 +83,7 @@ input[type="number"] { -moz-appearance: textfield; }
   padding: 0.4rem 0.9rem;
   font-size: 0.875rem;
   font-weight: 500;
-  background: white;
+  background: var(--color-surface);
   color: var(--color-brand-900);
   box-shadow: inset 0 0 0 1px var(--color-brand-200);
 }

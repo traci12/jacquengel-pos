@@ -149,7 +149,7 @@ export default function Inventory({ products }) {
       ) : shown.length === 0 ? (
         <Empty icon="search" title="Nothing here" />
       ) : (
-        <div className="divide-y divide-brand-200/60 overflow-hidden rounded-2xl bg-white ring-1 ring-brand-200/70">
+        <div className="divide-y divide-brand-200/60 overflow-hidden rounded-2xl bg-surface ring-1 ring-brand-200/70">
           {shown.map((p) => (
             <button
               key={p.id}
@@ -209,7 +209,7 @@ export default function Inventory({ products }) {
 
 function Stat({ label, value, tone }) {
   return (
-    <div className="rounded-2xl bg-white p-3 ring-1 ring-brand-200/70">
+    <div className="rounded-2xl bg-surface p-3 ring-1 ring-brand-200/70">
       <p className="text-xs font-medium text-brand-900/55">{label}</p>
       <p className={cx('text-lg font-semibold', tone || 'text-brand-900')}>{value}</p>
     </div>
@@ -309,7 +309,7 @@ function ProductEditor({ product, defaults, categories, onClose }) {
               onClick={() => setMode(k)}
               className={cx(
                 'rounded-xl py-2 font-semibold',
-                mode === k ? 'bg-white text-brand-900 ring-1 ring-brand-200' : 'text-brand-800/60',
+                mode === k ? 'bg-surface text-brand-900 ring-1 ring-brand-200' : 'text-brand-800/60',
               )}
             >
               {l}
@@ -344,7 +344,7 @@ function ProductEditor({ product, defaults, categories, onClose }) {
                       onChange={pickPhoto}
                     />
                   </label>
-                  <label className="flex cursor-pointer items-center gap-2 rounded-xl bg-white px-3 py-1.5 text-sm font-semibold text-brand-800 ring-1 ring-inset ring-brand-200 hover:bg-brand-50">
+                  <label className="flex cursor-pointer items-center gap-2 rounded-xl bg-surface px-3 py-1.5 text-sm font-semibold text-brand-800 ring-1 ring-inset ring-brand-200 hover:bg-brand-50">
                     <Icon name="image" size={16} />
                     Choose photo
                     <input type="file" accept="image/*" className="sr-only" onChange={pickPhoto} />

@@ -152,7 +152,7 @@ function Shell({ user, profile }) {
   return (
     <SessionContext.Provider value={session}>
       <div className={cx('mx-auto flex min-h-full max-w-3xl flex-col lg:max-w-none', navWide ? 'lg:pl-[236px]' : 'lg:pl-[104px]')}>
-        <header className="sticky top-0 z-30 flex items-center gap-3 border-b border-brand-200/70 bg-white/90 px-4 pb-2.5 pt-[max(env(safe-area-inset-top),0.625rem)] backdrop-blur">
+        <header className="sticky top-0 z-30 flex items-center gap-3 border-b border-brand-200/70 bg-surface/90 px-4 pb-2.5 pt-[max(env(safe-area-inset-top),0.625rem)] backdrop-blur">
           <img src="/logo-192.png" alt="" className="h-9 w-9 lg:hidden" />
           <div className="min-w-0 flex-1">
             <h1 className="truncate text-[17px] font-semibold leading-tight tracking-tight">{storeName}</h1>
@@ -217,7 +217,7 @@ function Shell({ user, profile }) {
           </button>
         </aside>
 
-        <nav className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-brand-200/70 bg-white/95 backdrop-blur lg:hidden">
+        <nav className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-brand-200/70 bg-surface/95 backdrop-blur lg:hidden">
           <div className="mx-auto flex max-w-3xl">
             {tabs.map((t) => (
               <button

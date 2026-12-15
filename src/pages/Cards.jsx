@@ -113,7 +113,7 @@ export default function Cards() {
             onClick={() => setFilter(id)}
             className={cx(
               'rounded-full px-3 py-1.5 text-sm font-semibold ring-1',
-              filter === id ? 'bg-brand-700 text-white ring-brand-700' : 'bg-white text-brand-800 ring-brand-200',
+              filter === id ? 'bg-brand-700 text-[#0f1512] ring-brand-700' : 'bg-surface text-brand-800 ring-brand-200',
             )}
           >
             {label}
@@ -122,7 +122,7 @@ export default function Cards() {
         {shown.length > 0 && (
           <button
             onClick={() => printCards(shown.map((c) => c.id), toast)}
-            className="ml-auto rounded-full bg-white px-3 py-1.5 text-sm font-semibold text-brand-800 ring-1 ring-brand-200"
+            className="ml-auto rounded-full bg-surface px-3 py-1.5 text-sm font-semibold text-brand-800 ring-1 ring-brand-200"
           >
             Print {shown.length === 1 ? 'this card' : `these ${shown.length}`}
           </button>
@@ -138,7 +138,7 @@ export default function Cards() {
             : 'Tap Generate to make cards. Only cards made here can earn or use points at checkout.'}
         </Empty>
       ) : (
-        <ul className="divide-y divide-brand-100 overflow-hidden rounded-2xl bg-white ring-1 ring-brand-200/70">
+        <ul className="divide-y divide-brand-100 overflow-hidden rounded-2xl bg-surface ring-1 ring-brand-200/70">
           {shown.map((c) => {
             const active = c.active !== false
             return (
@@ -189,7 +189,7 @@ export default function Cards() {
 
 function Stat({ label, value }) {
   return (
-    <div className="rounded-2xl bg-white p-3 ring-1 ring-brand-200/70">
+    <div className="rounded-2xl bg-surface p-3 ring-1 ring-brand-200/70">
       <p className="text-xs text-brand-900/60">{label}</p>
       <p className="text-xl font-semibold text-brand-900">{value}</p>
     </div>

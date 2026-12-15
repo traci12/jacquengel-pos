@@ -146,9 +146,9 @@ export default function Sell({ products }) {
           <div className="mx-auto max-w-3xl">
             <button
               onClick={() => setCheckoutOpen(true)}
-              className="flex w-full items-center gap-3 rounded-2xl bg-brand-700 px-4 py-3.5 text-white ring-4 ring-brand-50 active:opacity-90"
+              className="flex w-full items-center gap-3 rounded-2xl bg-brand-700 px-4 py-3.5 text-[#0f1512] ring-4 ring-brand-50 active:opacity-90"
             >
-              <span className="rounded-full bg-white/15 px-2.5 py-0.5 text-sm font-semibold">{count}</span>
+              <span className="rounded-full bg-surface/15 px-2.5 py-0.5 text-sm font-semibold">{count}</span>
               <span className="flex-1 text-left font-semibold">View cart & checkout</span>
               <span className="text-lg font-semibold">{peso(total)}</span>
             </button>
@@ -222,13 +222,13 @@ function ProductTile({ p, inCart, onAdd, onRemove }) {
       onContextMenu={(e) => e.preventDefault()}
       style={{ WebkitTouchCallout: 'none' }}
       className={cx(
-        'relative flex min-h-[96px] select-none flex-col rounded-2xl bg-white p-3 text-left ring-1 transition active:scale-[.97]',
+        'relative flex min-h-[96px] select-none flex-col rounded-2xl bg-surface p-3 text-left ring-1 transition active:scale-[.97]',
         inCart ? 'ring-2 ring-brand-600' : 'ring-brand-100',
         out && 'opacity-50',
       )}
     >
       {inCart > 0 && (
-        <span className="absolute -right-1.5 -top-1.5 flex h-7 min-w-7 items-center justify-center rounded-full bg-brand-700 px-1.5 text-sm font-semibold text-white ring-2 ring-brand-50">
+        <span className="absolute -right-1.5 -top-1.5 flex h-7 min-w-7 items-center justify-center rounded-full bg-brand-700 px-1.5 text-sm font-semibold text-[#0f1512] ring-2 ring-brand-50">
           {inCart}
         </span>
       )}
@@ -374,7 +374,7 @@ function Checkout({ open, inline, onClose, lines, total: gross, onAdd, onClear, 
             </div>
             <button
               onClick={() => onAdd(product, -1)}
-              className="rounded-lg bg-white p-2 text-brand-700 ring-1 ring-brand-200"
+              className="rounded-lg bg-surface p-2 text-brand-700 ring-1 ring-brand-200"
               aria-label="Less"
             >
               <Icon name="minus" size={16} />
@@ -382,14 +382,14 @@ function Checkout({ open, inline, onClose, lines, total: gross, onAdd, onClear, 
             <span className="w-7 text-center font-semibold">{qty}</span>
             <button
               onClick={() => onAdd(product, 1)}
-              className="rounded-lg bg-white p-2 text-brand-700 ring-1 ring-brand-200"
+              className="rounded-lg bg-surface p-2 text-brand-700 ring-1 ring-brand-200"
               aria-label="More"
             >
               <Icon name="plus" size={16} />
             </button>
           </div>
         ))}
-        <button onClick={onClear} className="text-sm font-medium text-[#b5524a]">
+        <button onClick={onClear} className="text-sm font-medium text-red-600">
           Clear cart
         </button>
       </div>
@@ -481,7 +481,7 @@ function Checkout({ open, inline, onClose, lines, total: gross, onAdd, onClear, 
               <button
                 key={v}
                 onClick={() => setCash(String(v))}
-                className="rounded-full bg-white px-3 py-1.5 text-sm font-semibold text-brand-800 ring-1 ring-brand-200"
+                className="rounded-full bg-surface px-3 py-1.5 text-sm font-semibold text-brand-800 ring-1 ring-brand-200"
               >
                 {i === 0 && v === total ? 'Exact' : peso(v).replace('.00', '')}
               </button>
@@ -493,7 +493,7 @@ function Checkout({ open, inline, onClose, lines, total: gross, onAdd, onClear, 
 
   if (inline) {
     return (
-      <aside className="sticky top-[57px] flex h-[calc(100dvh-57px)] w-[380px] shrink-0 flex-col border-l border-brand-200/70 bg-white xl:w-[420px]">
+      <aside className="sticky top-[57px] flex h-[calc(100dvh-57px)] w-[380px] shrink-0 flex-col border-l border-brand-200/70 bg-surface xl:w-[420px]">
         <div className="flex items-center justify-between px-5 pb-2 pt-4">
           <h2 className="text-lg font-semibold tracking-tight">Current sale</h2>
           {lines.length > 0 && <span className="text-sm text-brand-900/50">{lines.reduce((s, l) => s + l.qty, 0)} items</span>}

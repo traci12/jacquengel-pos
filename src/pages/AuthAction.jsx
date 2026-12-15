@@ -27,7 +27,7 @@ export default function AuthAction() {
   return (
     <div className="flex min-h-full flex-col items-center justify-center bg-brand-50 px-5 py-10">
       <img src="/logo-512.png" alt="JacqueNgel" className="mb-6 h-28 w-28 drop-" />
-      <div className="w-full max-w-sm rounded-3xl bg-white p-6 ring-1 ring-brand-200/70">
+      <div className="w-full max-w-sm rounded-3xl bg-surface p-6 ring-1 ring-brand-200/70">
         {mode === 'resetPassword' && code ? (
           <ResetPassword code={code} />
         ) : mode === 'verifyEmail' && code ? (
