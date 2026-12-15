@@ -108,7 +108,7 @@ export default function Sell({ products }) {
 
       {list.length === 0 ? (
         <Empty title="No menu items yet">
-          {session.isOwner ? 'Go to Inventory to load the JacqueNgel menu.' : 'Ask the owner to add the menu.'}
+          {session.isOwner ? 'Go to Menu Items to load the JacqueNgel menu.' : 'Ask the owner to add the menu.'}
         </Empty>
       ) : shown.length === 0 ? (
         <Empty icon="search" title="No match" />

@@ -1,6 +1,6 @@
 // The JacqueNgel menu (same items and prices as https://jacquengel.web.app/menu).
 // Everything is made to order: no stock counting. Costs are unknown, so they start
-// at 0; add them in Inventory to see real profit.
+// at 0; add them in Menu Items to see real profit.
 // Items sold in several sizes become one menu item per size.
 // [category, name, price, unit]
 const MENU = [

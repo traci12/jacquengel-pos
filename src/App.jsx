@@ -130,7 +130,7 @@ function Shell({ user, profile }) {
     () =>
       [
         { id: 'sell', label: 'Sell', icon: 'cart' },
-        { id: 'inventory', label: 'Inventory', icon: 'box' },
+        { id: 'inventory', label: 'Menu Items', icon: 'box' },
         isOwner && { id: 'reports', label: 'Reports', icon: 'chart' },
         isOwner && { id: 'cards', label: 'Cards', icon: 'wallet' },
         { id: 'settings', label: isOwner ? 'Settings' : 'Account', icon: 'cog' },

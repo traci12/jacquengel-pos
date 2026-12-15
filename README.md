@@ -8,7 +8,7 @@ Built with React + Vite + Tailwind, backed by Firebase (Auth + Firestore), hoste
 ## Features
 
 - **Sell** – tap menu items to add to the order, cash checkout with automatic sukli (change), quick cash buttons, receipt view.
-- **Inventory** – the café menu with price and cost (puhunan), grouped by menu section; one tap loads the full JacqueNgel menu. Drinks and food are *made to order* (no stock counting); items like bottled water can still track stock with low-stock alerts, restock and stock count.
+- **Menu Items** – the café menu with price and cost (puhunan), grouped by menu section; one tap loads the full JacqueNgel menu. Drinks and food are *made to order* (no stock counting); items like bottled water can still track stock with low-stock alerts, restock and stock count.
 - **Reports** (owner) – sales, gross profit and margin, sales per day, best sellers, sales per cashier, restock list for counted items, void a sale.
 - **Roles** – *Owner* has full access. *Cashier* can sell and view the menu, but cannot change prices or inventory, or see reports. Enforced by `firestore.rules`.
 - **Works offline** – sales and restocks made without signal are saved on the phone and synced automatically when the connection returns.
@@ -17,7 +17,7 @@ Built with React + Vite + Tailwind, backed by Firebase (Auth + Firestore), hoste
 ## First-time setup
 
 1. Open the live app. The first screen is **Set up your café**: this creates the owner account (only works once).
-2. Go to **Inventory → Add product** to add your products.
+2. Go to **Menu Items → Add product** to add your products.
 3. Go to **Settings → Staff → + Cashier** to create cashier logins.
 
 ## Development

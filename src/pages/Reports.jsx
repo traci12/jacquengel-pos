@@ -116,7 +116,7 @@ export default function Reports({ products }) {
       </div>
       {missingCost && (
         <p className="rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-800">
-          Some menu items have no cost yet, so profit is shown too high. Add costs in Inventory.
+          Some menu items have no cost yet, so profit is shown too high. Add costs in Menu Items.
         </p>
       )}
 
