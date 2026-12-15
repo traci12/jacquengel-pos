@@ -14,9 +14,31 @@ export const PESOS_PER_POINT = 100
 /** Cleans a typed or scanned card code: letters and digits only, uppercase. */
 export const cleanRewardCode = (code) => (code || '').toUpperCase().replace(/[^A-Z0-9]/g, '')
 
-/** Shows a stored code the way it is printed: JN-7KQ4-M2XP. */
+/**
+ * Card codes look like JN7K-Q4M2-XPAV: "JN" marks a JacqueNgel card, then
+ * 9 random characters, and the last character is a check character worked
+ * out from the other 11, so a mistyped code is caught right away.
+ */
+export const REWARD_PREFIX = 'JN'
+const CODE_CHARS = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ'
+const checkChar = (body) => {
+  let sum = 0
+  for (let i = 0; i < body.length; i++) sum += (CODE_CHARS.indexOf(body[i]) + 1) * (i + 1)
+  return CODE_CHARS[sum % CODE_CHARS.length]
+}
+
+/** Shows a stored code the way it is printed: JN7K-Q4M2-XPAV. */
 export const formatRewardCode = (code) =>
-  code && code.length === 10 && code.startsWith('JN') ? `JN-${code.slice(2, 6)}-${code.slice(6)}` : code || ''
+  code && code.length === 12 ? `${code.slice(0, 4)}-${code.slice(4, 8)}-${code.slice(8)}` : code || ''
+
+/** Why a typed code can't be a JacqueNgel card, or '' when it could be. */
+export function rewardCodeProblem(code) {
+  if (code.length !== 12) return 'Card codes have 12 characters, like JN7K-Q4M2-XPAV.'
+  if (!code.startsWith(REWARD_PREFIX)) return 'This is not a JacqueNgel card. Our codes start with JN.'
+  if ([...code].some((ch) => !CODE_CHARS.includes(ch)) || checkChar(code.slice(0, 11)) !== code[11])
+    return 'This code has a typo. Check each character on the card.'
+  return ''
+}
 
 /** Reads a card; null when no card with that code was ever generated. */
 export async function getRewardCard(code) {
@@ -25,10 +47,10 @@ export async function getRewardCard(code) {
 }
 
 // No 0/O or 1/I, so codes are easy to read off a card.
-const CODE_CHARS = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ'
 const randomCode = () => {
-  const bytes = crypto.getRandomValues(new Uint8Array(8))
-  return 'JN' + Array.from(bytes, (b) => CODE_CHARS[b % CODE_CHARS.length]).join('')
+  const bytes = crypto.getRandomValues(new Uint8Array(9))
+  const body = REWARD_PREFIX + Array.from(bytes, (b) => CODE_CHARS[b % CODE_CHARS.length]).join('')
+  return body + checkChar(body)
 }
 
 /** Makes `count` new, active cards. `existing` is the set of codes already used. */

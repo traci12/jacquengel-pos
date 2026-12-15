@@ -193,7 +193,7 @@ function GenerateModal({ open, onClose, existing, onDone }) {
           <Input value={label} maxLength={60} onChange={(e) => setLabel(e.target.value)} />
         </Field>
         <p className="text-sm text-brand-900/70">
-          New cards start active with 0 points. Each gets a random code like <b>JN-7KQ4-M2XP</b> to print on the card.
+          New cards start active with 0 points. Each gets a random code like <b>JN7K-Q4M2-XPAV</b> to print on the card. Every code starts with <b>JN</b> for JacqueNgel, and its last character catches typos.
         </p>
       </div>
     </Modal>

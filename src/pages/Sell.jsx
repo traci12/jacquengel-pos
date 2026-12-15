@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSession } from '../lib/data'
-import { PESOS_PER_POINT, cleanRewardCode, createSale, formatRewardCode, getRewardCard } from '../lib/ops'
+import { PESOS_PER_POINT, cleanRewardCode, createSale, formatRewardCode, getRewardCard, rewardCodeProblem } from '../lib/ops'
 import { useMedia, WIDE } from '../lib/useMedia'
 import { byMenuOrder, peso, r2, shortId, fmtDateTime, tracksStock } from '../lib/format'
 import { Button, Empty, Field, Icon, Input, Modal, ProductImage, SearchBox, cx, useToast } from '../components/ui'
@@ -278,7 +278,12 @@ function Checkout({ open, inline, onClose, lines, total: gross, onAdd, onClear, 
 
   const checkCard = async () => {
     const c = cleanRewardCode(code)
-    if (c.length < 3) return setCardError('Enter the code on the reward card.')
+    if (!c) return setCardError('Enter the code on the reward card.')
+    const problem = rewardCodeProblem(c)
+    if (problem) {
+      setCard(null)
+      return setCardError(problem)
+    }
     setChecking(true)
     setCardError('')
     try {
@@ -390,7 +395,7 @@ function Checkout({ open, inline, onClose, lines, total: gross, onAdd, onClear, 
           <Field label="Reward card (optional)">
             <div className="flex gap-2">
               <Input
-                placeholder="Card code"
+                placeholder="XXXX-XXXX-XXXX"
                 autoCapitalize="characters"
                 autoComplete="off"
                 value={code}
