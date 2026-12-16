@@ -56,7 +56,7 @@ export default function BarcodeScanner({ open, onClose, onCode, title = 'Scan ca
         const [detector, media] = await Promise.all([
           getDetector(),
           navigator.mediaDevices.getUserMedia({
-            video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
+            video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } },
             audio: false,
           }),
         ])
@@ -130,12 +130,14 @@ export default function BarcodeScanner({ open, onClose, onCode, title = 'Scan ca
         <>
           <div className="relative overflow-hidden rounded-2xl bg-black">
             <video ref={videoRef} className="aspect-[4/3] w-full object-cover" playsInline muted />
-            <div className="pointer-events-none absolute inset-x-6 top-1/2 h-24 -translate-y-1/2 rounded-xl border-2 border-white/80" />
-            <div className="pointer-events-none absolute inset-x-8 top-1/2 h-0.5 -translate-y-1/2 bg-red-500/80" />
+            {/* Card-shaped guide (85.6 × 54 mm); the whole picture is read, this only helps framing. */}
+            <div className="pointer-events-none absolute left-1/2 top-1/2 aspect-[85.6/54] w-[82%] -translate-x-1/2 -translate-y-1/2 rounded-2xl border-2 border-white/85 shadow-[0_0_0_9999px_rgba(0,0,0,0.35)]">
+              <div className="absolute inset-x-[8%] bottom-[12%] h-[18%] rounded-lg border border-dashed border-white/60" />
+            </div>
             {!ready && <p className="absolute inset-0 flex items-center justify-center text-sm text-white/80">Starting camera…</p>}
           </div>
           <p className="mt-3 text-center text-sm text-brand-900/70">
-            Hold the card's <b>barcode</b> (the lines) inside the box. QR codes are ignored.
+            Fit the <b>whole card</b> in the frame. Only the barcode is read; the QR code is ignored.
           </p>
         </>
       )}
