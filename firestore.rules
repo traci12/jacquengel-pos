@@ -152,6 +152,19 @@ service cloud.firestore {
       }
     }
 
+    // Orders saved without paying yet; any staff member can add, change,
+    // finish (delete with the sale) or cancel them.
+    match /openOrders/{id} {
+      allow read, delete: if isStaff();
+      allow create, update: if isStaff()
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 40
+        && request.resource.data.items is map
+        && request.resource.data.items.size() <= 200
+        && request.resource.data.total is number && request.resource.data.total >= 0
+        && request.resource.data.updatedBy == request.auth.uid;
+    }
+
     match /stockMoves/{id} {
       allow read: if isOwner();
       allow create: if isStaff() && request.resource.data.by == request.auth.uid;

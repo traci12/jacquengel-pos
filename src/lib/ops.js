@@ -1,4 +1,4 @@
-import { collection, doc, getDoc, increment, serverTimestamp, writeBatch } from 'firebase/firestore'
+import { collection, deleteDoc, doc, getDoc, increment, serverTimestamp, setDoc, writeBatch } from 'firebase/firestore'
 import { db } from '../firebase'
 import { dayKey, r2, tracksStock } from './format'
 
@@ -89,7 +89,41 @@ const who = (session) => ({
   byName: session.profile.name || session.user.email,
 })
 
-export function createSale({ cart, cashReceived, reward, session }) {
+/**
+ * Open orders: a customer's cart saved without paying, so the cashier can take
+ * other orders and finish this one later. Shared live with every device.
+ * `cart` is [{ product, qty }]. Returns { id, done }.
+ */
+export function saveOpenOrder({ id, name, cart, session }) {
+  const ref = id ? doc(db, 'openOrders', id) : doc(collection(db, 'openOrders'))
+  const items = {}
+  for (const { product, qty } of cart) if (qty > 0) items[product.id] = qty
+  const data = {
+    name: (name || '').trim().slice(0, 40) || 'Order',
+    items,
+    itemCount: cart.reduce((s, l) => s + l.qty, 0),
+    total: r2(cart.reduce((s, l) => s + l.product.price * l.qty, 0)),
+    updatedAt: serverTimestamp(),
+    updatedBy: session.user.uid,
+    updatedByName: session.profile.name || session.user.email,
+  }
+  if (!id) Object.assign(data, { createdAt: serverTimestamp(), by: session.user.uid, byName: data.updatedByName })
+  // merge:false on update would drop createdAt, so only replace `items` wholesale.
+  const done = id ? setDoc(ref, data, { mergeFields: Object.keys(data) }) : setDoc(ref, data)
+  return { id: ref.id, done }
+}
+
+export function renameOpenOrder({ id, name, session }) {
+  return setDoc(
+    doc(db, 'openOrders', id),
+    { name: (name || '').trim().slice(0, 40) || 'Order', updatedAt: serverTimestamp(), updatedBy: session.user.uid },
+    { merge: true },
+  )
+}
+
+export const deleteOpenOrder = (id) => deleteDoc(doc(db, 'openOrders', id))
+
+export function createSale({ cart, cashReceived, reward, session, openOrderId }) {
   const batch = writeBatch(db)
   const saleRef = doc(collection(db, 'sales'))
 
@@ -171,6 +205,8 @@ export function createSale({ cart, cashReceived, reward, session }) {
     clientAt: Date.now(),
   }
   batch.set(saleRef, sale)
+  // A finished open order leaves the list in the same step as the sale.
+  if (openOrderId) batch.delete(doc(db, 'openOrders', openOrderId))
 
   for (const i of items) {
     if (i.madeToOrder) continue

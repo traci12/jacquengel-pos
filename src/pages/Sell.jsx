@@ -1,12 +1,33 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useSession } from '../lib/data'
-import { PESOS_PER_POINT, cleanRewardCode, createSale, formatRewardCode, getRewardCard, rewardCodeProblem } from '../lib/ops'
+import { collection, orderBy, query } from 'firebase/firestore'
+import { db } from '../firebase'
+import { useLive, useSession } from '../lib/data'
+import {
+  PESOS_PER_POINT,
+  cleanRewardCode,
+  createSale,
+  deleteOpenOrder,
+  formatRewardCode,
+  getRewardCard,
+  renameOpenOrder,
+  rewardCodeProblem,
+  saveOpenOrder,
+} from '../lib/ops'
 import { useMedia, WIDE } from '../lib/useMedia'
 import { byMenuOrder, peso, r2, shortId, fmtDateTime, tracksStock } from '../lib/format'
 import BarcodeScanner from '../components/BarcodeScanner'
-import { Button, CategoryBar, CategoryHeading, Empty, Field, Icon, Input, Modal, ProductImage, SearchBox, cx, useToast } from '../components/ui'
+import { Button, CategoryBar, CategoryHeading, Empty, Field, Icon, Input, Modal, ProductImage, SearchBox, cx, useConfirm, useToast } from '../components/ui'
 
 const CART_KEY = 'cart:v1'
+const ORDER_KEY = 'openOrder:v1'
+
+const sameItems = (a = {}, b = {}) => {
+  const ka = Object.keys(a).filter((k) => a[k] > 0)
+  const kb = Object.keys(b).filter((k) => b[k] > 0)
+  return ka.length === kb.length && ka.every((k) => a[k] === b[k])
+}
+const timeLabel = () =>
+  new Date().toLocaleTimeString('en-PH', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Manila' })
 
 /** [[category, items], …] in menu order. */
 function groupByCategory(items) {
@@ -35,8 +56,34 @@ export default function Sell({ products }) {
   const wide = useMedia(WIDE)
   const [saleNo, setSaleNo] = useState(0)
   const [receipt, setReceipt] = useState(null)
+  // The open order being edited right now ({ id, name }), or null for a new sale.
+  const [current, setCurrent] = useState(() => {
+    try {
+      return JSON.parse(sessionStorage.getItem(ORDER_KEY)) || null
+    } catch {
+      return null
+    }
+  })
+  const [ordersOpen, setOrdersOpen] = useState(false)
+  const [naming, setNaming] = useState(null) // { initial, onDone }
+  const [confirm, confirmDialog] = useConfirm()
+  const ordersLive = useLive(query(collection(db, 'openOrders'), orderBy('createdAt')), [])
+  const orders = ordersLive.data || []
 
   useEffect(() => sessionStorage.setItem(CART_KEY, JSON.stringify(cart)), [cart])
+  useEffect(() => sessionStorage.setItem(ORDER_KEY, JSON.stringify(current)), [current])
+
+  // The order open here was finished or cancelled on another device.
+  const currentDoc = current ? orders.find((o) => o.id === current.id) : null
+  useEffect(() => {
+    if (current && ordersLive.data && !currentDoc) {
+      setCurrent(null)
+      setCart({})
+      toast(`${current.name} was completed or cancelled on another device.`)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ordersLive.data])
+  const dirty = current ? !sameItems(cart, currentDoc?.items) : false
 
   const byId = useMemo(() => new Map(list.map((p) => [p.id, p])), [list])
   const categories = useMemo(() => ['All', ...[...new Set(list.map((p) => p.category || 'Others'))].sort(byMenuOrder)], [list])
@@ -84,15 +131,111 @@ export default function Sell({ products }) {
   }
 
   const onCheckout = (opts) => {
-    const { sale, done } = createSale({ cart: lines, session, ...opts })
+    const { sale, done } = createSale({ cart: lines, session, openOrderId: current?.id, ...opts })
     done.catch((e) => {
       console.error(e)
       toast(`Sale ${shortId(sale.id)} failed to save: ${e.code || e.message}`, 'error')
     })
     setCart({})
+    setCurrent(null)
     setCheckoutOpen(false)
     setSaleNo((n) => n + 1)
     setReceipt(sale)
+  }
+
+  const failed = (what) => (e) => {
+    console.error(e)
+    toast(`${what} failed to save: ${e.code || e.message}`, 'error')
+  }
+
+  /** Saves the cart as an open order (new or the one being edited), then starts a fresh sale. */
+  const saveOrder = () => {
+    if (!lines.length) return
+    const finish = (name, id) => {
+      const res = saveOpenOrder({ id, name, cart: lines, session })
+      res.done.catch(failed(name))
+      setCart({})
+      setCurrent(null)
+      setCheckoutOpen(false)
+      setSaleNo((n) => n + 1)
+      toast(id ? `Saved changes to ${name}` : `Saved ${name}. It's waiting in Open orders.`)
+    }
+    if (current) finish(current.name, current.id)
+    else setNaming({ initial: '', onDone: (name) => finish(name || `Order ${timeLabel()}`) })
+  }
+
+  /** Puts whatever is in the cart away safely before switching to another order. */
+  const parkCart = () => {
+    if (current) {
+      if (dirty && lines.length) saveOpenOrder({ id: current.id, name: current.name, cart: lines, session }).done.catch(failed(current.name))
+      return current.name
+    }
+    if (!lines.length) return null
+    const name = `Order ${timeLabel()}`
+    saveOpenOrder({ name, cart: lines, session }).done.catch(failed(name))
+    return name
+  }
+
+  const openOrder = (o) => {
+    if (current?.id === o.id) return setOrdersOpen(false)
+    const parked = parkCart()
+    const items = {}
+    for (const [id, qty] of Object.entries(o.items || {})) if (byId.has(id) && qty > 0) items[id] = qty
+    setCart(items)
+    setCurrent({ id: o.id, name: o.name })
+    setOrdersOpen(false)
+    setSaleNo((n) => n + 1)
+    const missing = Object.keys(o.items || {}).length - Object.keys(items).length
+    toast(
+      (parked && !current ? `Saved the cart as ${parked}. ` : '') +
+        `Opened ${o.name}` +
+        (missing > 0 ? ` (${missing} item${missing === 1 ? ' is' : 's are'} no longer on the menu)` : ''),
+    )
+  }
+
+  const newSale = () => {
+    const parked = parkCart()
+    setCart({})
+    setCurrent(null)
+    setOrdersOpen(false)
+    setSaleNo((n) => n + 1)
+    if (parked) toast(`${parked} is saved in Open orders.`)
+  }
+
+  const cancelOrder = async (o) => {
+    const ok = await confirm({
+      title: `Cancel ${o.name}?`,
+      message: `This removes the unpaid order (${o.itemCount || 0} items, ${peso(o.total)}). Nothing is charged and no stock is used.`,
+      confirmText: 'Cancel order',
+      danger: true,
+    })
+    if (!ok) return
+    deleteOpenOrder(o.id).catch(failed(o.name))
+    if (current?.id === o.id) {
+      setCart({})
+      setCurrent(null)
+      setSaleNo((n) => n + 1)
+    }
+    toast(`Cancelled ${o.name}`)
+  }
+
+  const rename = () =>
+    current &&
+    setNaming({
+      initial: current.name,
+      onDone: (name) => {
+        if (!name || name === current.name) return
+        renameOpenOrder({ id: current.id, name, session }).catch(failed(name))
+        setCurrent({ ...current, name })
+      },
+    })
+
+  const orderProps = {
+    orderName: current?.name,
+    dirty,
+    onSaveOrder: saveOrder,
+    onRename: rename,
+    onNewSale: newSale,
   }
 
   if (products.loading && !products.data) return <p className="p-6 text-center text-brand-900/50">Loading products…</p>
@@ -101,11 +244,41 @@ export default function Sell({ products }) {
     <div className="lg:flex lg:items-start">
       <div className="min-w-0 flex-1">
       <div className="sticky top-[57px] z-20 lg:top-0 space-y-2.5 bg-brand-50/95 px-4 pb-2.5 pt-3 backdrop-blur">
-        <SearchBox
-          value={search}
-          onChange={setSearch}
-          placeholder="Search menu…"
-        />
+        <div className="flex gap-2">
+          <div className="min-w-0 flex-1">
+            <SearchBox value={search} onChange={setSearch} placeholder="Search menu…" />
+          </div>
+          <button
+            onClick={() => setOrdersOpen(true)}
+            className={cx(
+              'flex shrink-0 items-center gap-2 rounded-xl px-3.5 text-sm font-semibold ring-1 transition-colors',
+              orders.length ? 'bg-tint-100 text-brand-800 ring-brand-700/40' : 'bg-surface text-brand-900/70 ring-brand-200',
+            )}
+          >
+            <Icon name="receipt" size={18} />
+            <span className="hidden sm:inline">Open orders</span>
+            <span
+              className={cx(
+                'rounded-full px-2 py-0.5 text-xs font-bold tabular-nums',
+                orders.length ? 'bg-brand-700 text-[#0f1512]' : 'bg-brand-100 text-brand-900/60',
+              )}
+            >
+              {orders.length}
+            </span>
+          </button>
+        </div>
+        {current && (
+          <div className="flex items-center gap-2 rounded-xl bg-tint-100 px-3 py-2 text-sm text-brand-800 ring-1 ring-brand-700/30">
+            <Icon name="edit" size={16} />
+            <span className="min-w-0 flex-1 truncate">
+              Editing <b>{current.name}</b>
+              {dirty ? ' · unsaved changes' : ''}
+            </span>
+            <button onClick={newSale} className="shrink-0 rounded-lg px-2 py-1 text-xs font-semibold hover:bg-tint-200">
+              New sale
+            </button>
+          </div>
+        )}
         {categories.length > 2 && (
           <CategoryBar
             categories={categories.slice(1)}
@@ -153,6 +326,7 @@ export default function Sell({ products }) {
           onAdd={add}
           onClear={() => setCart({})}
           onConfirm={onCheckout}
+          {...orderProps}
         />
       )}
 
@@ -164,7 +338,9 @@ export default function Sell({ products }) {
               className="flex w-full items-center gap-3 rounded-2xl bg-brand-700 px-4 py-3.5 text-[#0f1512] ring-4 ring-brand-50 active:opacity-90"
             >
               <span className="rounded-full bg-surface/15 px-2.5 py-0.5 text-sm font-semibold">{count}</span>
-              <span className="flex-1 text-left font-semibold">View cart & checkout</span>
+              <span className="min-w-0 flex-1 truncate text-left font-semibold">
+                {current ? `${current.name} · checkout` : 'View cart & checkout'}
+              </span>
               <span className="text-lg font-semibold">{peso(total)}</span>
             </button>
           </div>
@@ -182,8 +358,23 @@ export default function Sell({ products }) {
           setCheckoutOpen(false)
         }}
         onConfirm={onCheckout}
+        {...orderProps}
       />
       <Receipt sale={receipt} onClose={() => setReceipt(null)} />
+      <OpenOrders
+        open={ordersOpen}
+        onClose={() => setOrdersOpen(false)}
+        orders={orders}
+        byId={byId}
+        currentId={current?.id}
+        onOpen={openOrder}
+        onCancel={cancelOrder}
+        onNewSale={newSale}
+        loading={ordersLive.loading && !ordersLive.data}
+        error={ordersLive.error}
+      />
+      <OrderName state={naming} onClose={() => setNaming(null)} />
+      {confirmDialog}
     </div>
   )
 }
@@ -274,7 +465,7 @@ function ProductTile({ p, inCart, onAdd, onRemove }) {
   )
 }
 
-function Checkout({ open, inline, onClose, lines, total: gross, onAdd, onClear, onConfirm }) {
+function Checkout({ open, inline, onClose, lines, total: gross, onAdd, onClear, onConfirm, orderName, dirty, onSaveOrder, onRename }) {
   const [cash, setCash] = useState('')
   const [code, setCode] = useState('')
   const [card, setCard] = useState(null)
@@ -364,6 +555,15 @@ function Checkout({ open, inline, onClose, lines, total: gross, onAdd, onClear, 
             </p>
           ))}
       </div>
+      <Button
+        variant="outline"
+        className="w-full rounded-2xl"
+        disabled={!lines.length || (orderName && !dirty)}
+        onClick={onSaveOrder}
+      >
+        <Icon name="receipt" size={18} />
+        {orderName ? (dirty ? `Save changes to ${orderName}` : `${orderName} is saved`) : 'Save order · pay later'}
+      </Button>
       <Button
         size="lg"
         variant="success"
@@ -534,7 +734,14 @@ function Checkout({ open, inline, onClose, lines, total: gross, onAdd, onClear, 
     return (
       <aside className="sticky top-[57px] m-3 flex h-[calc(100dvh-57px)] w-[380px] shrink-0 flex-col overflow-hidden rounded-[28px] bg-surface shadow-lg ring-1 ring-brand-200/70 lg:top-3 lg:h-[calc(100dvh-24px)] xl:w-[420px]">
         <div className="flex items-center justify-between px-5 pb-2 pt-4">
-          <h2 className="text-lg font-semibold tracking-tight">Current sale</h2>
+          {orderName ? (
+            <button onClick={onRename} className="flex min-w-0 items-center gap-1.5 text-left" title="Rename order">
+              <h2 className="truncate text-lg font-semibold tracking-tight">{orderName}</h2>
+              <Icon name="edit" size={15} className="shrink-0 text-brand-900/45" />
+            </button>
+          ) : (
+            <h2 className="text-lg font-semibold tracking-tight">Current sale</h2>
+          )}
           {lines.length > 0 && (
             <span className="rounded-full bg-tint-100 px-2.5 py-0.5 text-xs font-bold text-brand-700">
               {lines.reduce((s, l) => s + l.qty, 0)}
@@ -560,7 +767,7 @@ function Checkout({ open, inline, onClose, lines, total: gross, onAdd, onClear, 
   }
 
   return (
-    <Modal open={open} onClose={onClose} title="Checkout" footer={footer}>
+    <Modal open={open} onClose={onClose} title={orderName ? `Checkout · ${orderName}` : 'Checkout'} footer={footer}>
       {body}
     </Modal>
   )
@@ -636,6 +843,143 @@ function Receipt({ sale, onClose }) {
           </div>
         )}
       </div>
+    </Modal>
+  )
+}
+
+const ago = (v) => {
+  const t = v?.toDate ? v.toDate() : v instanceof Date ? v : null
+  if (!t) return 'just now'
+  const m = Math.max(0, Math.round((Date.now() - t.getTime()) / 60000))
+  if (m < 1) return 'just now'
+  if (m < 60) return `${m} min ago`
+  const h = Math.floor(m / 60)
+  return h < 24 ? `${h} hr ${m % 60 ? `${m % 60} min ` : ''}ago` : `${Math.floor(h / 24)} day${h >= 48 ? 's' : ''} ago`
+}
+
+/** Every order saved without paying yet: open one to edit or finish it, or cancel it. */
+function OpenOrders({ open, onClose, orders, byId, currentId, onOpen, onCancel, onNewSale, loading, error }) {
+  const [, tick] = useState(0)
+  useEffect(() => {
+    if (!open) return
+    const t = setInterval(() => tick((n) => n + 1), 30000)
+    return () => clearInterval(t)
+  }, [open])
+  const total = r2(orders.reduce((s, o) => s + (o.total || 0), 0))
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      title={`Open orders · ${orders.length}`}
+      footer={
+        <div className="pb-2">
+          <Button variant="outline" size="lg" className="w-full" onClick={onNewSale}>
+            <Icon name="plus" /> Start a new sale
+          </Button>
+        </div>
+      }
+    >
+      {error ? (
+        <p className="rounded-xl bg-red-50 p-3 text-sm text-red-700">Could not load open orders: {error.code || error.message}</p>
+      ) : loading ? (
+        <p className="py-6 text-center text-brand-900/50">Loading…</p>
+      ) : orders.length === 0 ? (
+        <div className="py-6 text-center text-brand-900/60">
+          <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-tint-100 text-brand-600">
+            <Icon name="receipt" size={24} />
+          </div>
+          <p className="font-medium text-brand-900">No unpaid orders</p>
+          <p className="mt-1 text-sm">Add items, then tap “Save order · pay later” to keep a customer's order here while you take the next one.</p>
+        </div>
+      ) : (
+        <div className="space-y-2.5">
+          <p className="text-sm text-brand-900/60">
+            {orders.length} unpaid {orders.length === 1 ? 'order' : 'orders'} · {peso(total)} to collect
+          </p>
+          {orders.map((o) => {
+            const entries = Object.entries(o.items || {})
+            const summary = entries
+              .slice(0, 3)
+              .map(([id, q]) => `${q}× ${byId.get(id)?.name || 'Removed item'}`)
+              .join(', ')
+            const on = o.id === currentId
+            return (
+              <div key={o.id} className={cx('rounded-2xl p-3.5 ring-1', on ? 'bg-tint-100 ring-brand-700' : 'bg-brand-50 ring-brand-200')}>
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="truncate font-semibold text-brand-900">
+                      {o.name}
+                      {on && <span className="ml-2 rounded-full bg-brand-700 px-2 py-0.5 text-[11px] font-bold text-[#0f1512]">Open here</span>}
+                    </p>
+                    <p className="mt-0.5 line-clamp-2 text-sm text-brand-900/65">
+                      {summary}
+                      {entries.length > 3 ? ` +${entries.length - 3} more` : ''}
+                    </p>
+                    <p className="mt-1 text-xs text-brand-900/45">
+                      {o.itemCount || 0} {o.itemCount === 1 ? 'item' : 'items'} · {ago(o.createdAt)}
+                      {o.byName ? ` · by ${o.byName}` : ''}
+                    </p>
+                  </div>
+                  <span className="shrink-0 text-lg font-bold tabular-nums text-brand-900">{peso(o.total)}</span>
+                </div>
+                <div className="mt-3 flex gap-2">
+                  <Button className="flex-1" onClick={() => onOpen(o)}>
+                    {on ? 'Back to order' : 'Open · edit or pay'}
+                  </Button>
+                  <Button variant="outline" onClick={() => onCancel(o)} aria-label={`Cancel ${o.name}`}>
+                    <Icon name="trash" size={18} className="text-red-600" />
+                  </Button>
+                </div>
+              </div>
+            )
+          })}
+        </div>
+      )}
+    </Modal>
+  )
+}
+
+/** Asks for a name for a new or renamed open order (customer name or table). */
+function OrderName({ state, onClose }) {
+  const [name, setName] = useState('')
+  useEffect(() => {
+    if (state) setName(state.initial || '')
+  }, [state])
+  const done = () => {
+    state?.onDone(name.trim().slice(0, 40))
+    onClose()
+  }
+  return (
+    <Modal
+      open={!!state}
+      onClose={onClose}
+      title={state?.initial ? 'Rename order' : 'Save order for later'}
+      footer={
+        <div className="flex gap-2 pb-2">
+          <Button variant="outline" className="flex-1" onClick={onClose}>
+            Back
+          </Button>
+          <Button className="flex-1" onClick={done}>
+            {state?.initial ? 'Rename' : 'Save order'}
+          </Button>
+        </div>
+      }
+    >
+      <Field label="Customer name or table" hint="Optional. Leave blank to use the time.">
+        <Input
+          autoFocus
+          maxLength={40}
+          placeholder="e.g. Maria, Table 2, Grab rider"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          onKeyDown={(e) => e.key === 'Enter' && done()}
+        />
+      </Field>
+      {!state?.initial && (
+        <p className="mt-3 text-sm text-brand-900/60">
+          The order waits unpaid in Open orders. No stock is used until you complete the sale.
+        </p>
+      )}
     </Modal>
   )
 }
