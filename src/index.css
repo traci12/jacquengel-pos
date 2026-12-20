@@ -38,6 +38,18 @@
   --color-red-600: #f0857c;
   --color-red-700: #ff9a90;
 
+  /* Roles. Danger is dark enough for white text (4.99:1); placeholder clears 4.5:1 on fields. */
+  --color-on-accent: #0f1512;
+  --color-accent-hover: #34c486;
+  --color-danger: #c0473e;
+  --color-danger-hover: #b34038;
+  --color-placeholder: #959aa3;
+  --color-toast: #2e3038;
+
+  /* Chart series, checked for colour-blind separation on the dark card. */
+  --color-series-sales: #27b07a;
+  --color-series-expenses: #e07a3f;
+
   /* Mint tint for selected states */
   --color-tint-50: #182520;
   --color-tint-100: #1d3329;
@@ -70,7 +82,7 @@ input[type="number"] { -moz-appearance: textfield; }
   outline: none;
   transition: background-color .15s, border-color .15s;
 }
-.field::placeholder { color: var(--color-brand-400); }
+.field::placeholder { color: var(--color-placeholder); }
 .field:focus {
   background: var(--color-brand-200);
   border-color: var(--color-brand-600);
@@ -79,8 +91,11 @@ input[type="number"] { -moz-appearance: textfield; }
 /* Chips used for filters and categories */
 .chip {
   flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
   border-radius: 9999px;
-  padding: 0.4rem 0.9rem;
+  padding: 0.4rem 1rem;
   font-size: 0.875rem;
   font-weight: 500;
   background: var(--color-surface);

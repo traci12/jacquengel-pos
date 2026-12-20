@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react'
-import { collection, orderBy, query, where } from 'firebase/firestore'
+import { useEffect, useMemo, useState } from 'react'
+import { collection, count, getAggregateFromServer, getDocs, limit as qLimit, orderBy, query, sum, where } from 'firebase/firestore'
 import { db } from '../firebase'
 import { useLive, useSession } from '../lib/data'
 import { voidSale } from '../lib/ops'
@@ -7,7 +7,8 @@ import { EXPENSE_CATEGORIES, categoryLabel } from '../lib/expenses'
 import { RANGES, dayKeysBetween, inRange, keyToDate, monthKeysBetween, resolveRange } from '../lib/ranges'
 import { dayKey, fmtDateTime, fmtDay, peso, r2, shortId, toDate, tracksStock } from '../lib/format'
 import { Badge, Button, Empty, Field, Icon, Input, Modal, cx, useToast } from '../components/ui'
-import TrendChart, { EXPENSE_COLOR } from '../components/TrendChart'
+import TrendChart from '../components/TrendChart'
+import KindBars from '../components/KindBars'
 import { ExpenseForm } from './Expenses'
 
 const DAY = 86400000
@@ -17,6 +18,53 @@ const monthLabel = (m, withYear) =>
   new Date(`${m}-15T12:00:00+08:00`).toLocaleDateString('en-PH', { month: 'short', ...(withYear ? { year: 'numeric' } : {}) })
 const shortDay = (k) => new Date(`${k}T12:00:00+08:00`).toLocaleDateString('en-PH', { month: 'short', day: 'numeric' })
 const PAGE = 60
+// Year and all-time: totals come from server-side sums per month, and only the
+// latest sales are downloaded for the lists, so the report stays fast as sales pile up.
+const LONG = new Set(['year', 'all'])
+const SALE_CAP = 400
+
+/** Server-side sales totals per month, for long ranges. Needs a connection. */
+function useMonthlyTotals(enabled, startKey) {
+  const [state, setState] = useState({ months: null, error: null })
+  useEffect(() => {
+    if (!enabled) return
+    let stop = false
+    setState({ months: null, error: null })
+    ;(async () => {
+      const sales = collection(db, 'sales')
+      let from = startKey
+      if (startKey < '2021-01-01') {
+        const first = await getDocs(query(sales, orderBy('createdAt', 'asc'), qLimit(1)))
+        const at = first.docs[0] && toDate(first.docs[0].data().createdAt)
+        from = at ? dayKey(at) : dayKey()
+      }
+      const months = monthKeysBetween(from.slice(0, 7), dayKey().slice(0, 7))
+      const next = (m) => monthKeysBetween(m, `${Number(m.slice(0, 4)) + 1}-12`)[1]
+      const rows = await Promise.all(
+        months.map(async (m) => {
+          const lo = keyToDate(`${m}-01`)
+          const hi = keyToDate(`${next(m)}-01`)
+          const inMonth = [where('createdAt', '>=', lo), where('createdAt', '<', hi)]
+          const [ok, bad] = await Promise.all([
+            getAggregateFromServer(query(sales, where('voided', '==', false), ...inMonth), {
+              total: sum('total'),
+              cost: sum('costTotal'),
+              n: count(),
+            }),
+            getAggregateFromServer(query(sales, where('voided', '==', true), ...inMonth), { n: count() }),
+          ])
+          const d = ok.data()
+          return { key: m, sales: r2(d.total || 0), cost: r2(d.cost || 0), count: d.n, voided: bad.data().n }
+        }),
+      )
+      if (!stop) setState({ months: rows, error: null })
+    })().catch((error) => !stop && setState({ months: null, error }))
+    return () => {
+      stop = true
+    }
+  }, [enabled, startKey])
+  return state
+}
 
 export default function Reports({ products }) {
   const [rangeId, setRangeId] = useState('today')
@@ -25,11 +73,16 @@ export default function Reports({ products }) {
   const singleDay = rangeId === 'today' || rangeId === 'yesterday'
   // One-day ranges still load the week before, so the trend has something to show.
   const fetchKey = singleDay ? shiftKey(range.startKey, -6) : range.startKey
+  const long = LONG.has(rangeId)
 
   const salesQ = useLive(
-    query(collection(db, 'sales'), where('createdAt', '>=', keyToDate(fetchKey)), orderBy('createdAt', 'desc')),
-    [fetchKey],
+    long
+      ? query(collection(db, 'sales'), where('createdAt', '>=', keyToDate(fetchKey)), orderBy('createdAt', 'desc'), qLimit(SALE_CAP))
+      : query(collection(db, 'sales'), where('createdAt', '>=', keyToDate(fetchKey)), orderBy('createdAt', 'desc')),
+    [fetchKey, long],
   )
+  const monthTotals = useMonthlyTotals(long, range.startKey)
+  const capped = long && (salesQ.data?.length || 0) >= SALE_CAP
   const expQ = useLive(query(collection(db, 'expenses'), where('day', '>=', fetchKey), orderBy('day', 'desc')), [fetchKey])
 
   const allSales = useMemo(
@@ -73,6 +126,26 @@ export default function Reports({ products }) {
     }))
       .filter((c) => c.amount > 0)
       .sort((a, b) => b.amount - a.amount)
+    if (long) {
+      const m = monthTotals.months || []
+      const t = r2(m.reduce((a, x) => a + x.sales, 0))
+      const c = r2(m.reduce((a, x) => a + x.cost, 0))
+      const n = m.reduce((a, x) => a + x.count, 0)
+      return {
+        total: t,
+        cost: c,
+        profit: r2(t - c),
+        spent,
+        net: r2(t - spent),
+        count: n,
+        voided: m.reduce((a, x) => a + x.voided, 0),
+        avg: n ? r2(t / n) : 0,
+        margin: t ? Math.round(((t - c) / t) * 100) : 0,
+        best: [...byProduct.values()].sort((a, b) => b.qty - a.qty).slice(0, 10),
+        cashiers: [...byCashier.entries()].sort((a, b) => b[1].total - a[1].total),
+        byCat,
+      }
+    }
     return {
       total,
       cost,
@@ -87,20 +160,21 @@ export default function Reports({ products }) {
       cashiers: [...byCashier.entries()].sort((a, b) => b[1].total - a[1].total),
       byCat,
     }
-  }, [live, allSales, expenses])
+  }, [live, allSales, expenses, long, monthTotals.months])
 
   // Trend: daily up to two months, monthly beyond that; one-day ranges show the 7 days ending that day.
   const trend = useMemo(() => {
-    const sales = (salesQ.data || []).filter((s) => !s.voided)
+    const sales = long ? [] : (salesQ.data || []).filter((s) => !s.voided)
     const exps = expQ.data || []
     let from = singleDay ? shiftKey(range.startKey, -6) : range.startKey
     const to = singleDay ? range.startKey : range.endKey ? shiftKey(range.endKey, -1) : today
     if (rangeId === 'all') {
-      const first = [...sales.map(saleDay), ...exps.map((x) => x.day)].sort()[0]
+      const firstSale = monthTotals.months?.[0] ? `${monthTotals.months[0].key}-01` : null
+      const first = [firstSale, ...exps.map((x) => x.day)].filter(Boolean).sort()[0]
       from = first && first < to ? first : to
     }
     const days = dayKeysBetween(from, to)
-    const monthly = days.length > 62
+    const monthly = long || days.length > 62
     const keyOf = (k) => (monthly ? k.slice(0, 7) : k)
     const keys = monthly ? monthKeysBetween(from.slice(0, 7), to.slice(0, 7)) : days
     const multiYear = monthly && keys[0].slice(0, 4) !== keys[keys.length - 1].slice(0, 4)
@@ -108,6 +182,11 @@ export default function Reports({ products }) {
     for (const s of sales) {
       const b = map.get(keyOf(saleDay(s)))
       if (b && saleDay(s) >= from && saleDay(s) <= to) b.sales = r2(b.sales + s.total)
+    }
+    if (long) for (const m of monthTotals.months || []) {
+      // Long ranges always use monthly buckets, so month totals drop straight in.
+      const b = map.get(monthly ? m.key : null)
+      if (b) b.sales = m.sales
     }
     for (const x of exps) {
       const b = map.get(keyOf(x.day))
@@ -119,7 +198,7 @@ export default function Reports({ products }) {
       long: monthly ? monthLabel(b.key, true) : fmtDay(b.key),
     }))
     return { buckets, monthly, title: singleDay ? 'Last 7 days' : monthly ? 'By month' : 'By day' }
-  }, [salesQ.data, expQ.data, rangeId, range.startKey, range.endKey, singleDay, today])
+  }, [salesQ.data, expQ.data, rangeId, range.startKey, range.endKey, singleDay, today, long, monthTotals.months])
 
   // Every money movement in the period: sales (voided ones too) and expenses, newest first.
   const txns = useMemo(() => {
@@ -140,7 +219,7 @@ export default function Reports({ products }) {
     .sort((a, b) => (a.stock || 0) - (b.stock || 0))
   const missingCost = products.some((p) => !p.cost)
   const hasCounted = products.some(tracksStock)
-  const loading = (salesQ.loading && !salesQ.data) || (expQ.loading && !expQ.data)
+  const loading = (salesQ.loading && !salesQ.data) || (expQ.loading && !expQ.data) || (long && !monthTotals.months && !monthTotals.error)
 
   return (
     <div className="space-y-4 px-4 pt-3 lg:mx-auto lg:max-w-5xl lg:px-6 lg:pt-5">
@@ -163,6 +242,12 @@ export default function Reports({ products }) {
       {(salesQ.error || expQ.error) && (
         <p className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">
           Could not load {salesQ.error ? 'sales' : 'expenses'}: {(salesQ.error || expQ.error).code || (salesQ.error || expQ.error).message}
+        </p>
+      )}
+
+      {long && monthTotals.error && (
+        <p className="rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-800">
+          Totals for this range are added up online and could not load ({monthTotals.error.code || 'no connection'}). Try again with a signal, or pick a shorter range.
         </p>
       )}
 
@@ -196,24 +281,13 @@ export default function Reports({ products }) {
 
       {stats.byCat.length > 0 && (
         <Section title="Expenses by kind">
-          <div className="space-y-1.5">
-            {stats.byCat.map((c) => (
-              <div key={c.id} className="flex items-center gap-2 text-sm">
-                <span className="w-40 shrink-0 truncate text-brand-900/70">{c.label}</span>
-                <span className="h-5 flex-1 overflow-hidden rounded-md bg-brand-100">
-                  <span className="block h-full rounded-md" style={{ width: `${(c.amount / stats.byCat[0].amount) * 100}%`, background: EXPENSE_COLOR }} />
-                </span>
-                <span className="w-24 shrink-0 text-right font-semibold tabular-nums">{peso(c.amount)}</span>
-                <span className="w-10 shrink-0 text-right text-xs tabular-nums text-brand-900/50">
-                  {stats.spent ? Math.round((c.amount / stats.spent) * 100) : 0}%
-                </span>
-              </div>
-            ))}
+          <div className="-mx-2">
+            <KindBars rows={stats.byCat} total={stats.spent} />
           </div>
         </Section>
       )}
 
-      <Section title="Best sellers">
+      <Section title={capped ? `Best sellers · latest ${SALE_CAP} sales` : 'Best sellers'}>
         {stats.best.length === 0 ? (
           <p className="text-sm text-brand-900/50">No sales in this period.</p>
         ) : (
@@ -241,7 +315,7 @@ export default function Reports({ products }) {
       </Section>
 
       {stats.cashiers.length > 0 && (
-        <Section title="By cashier">
+        <Section title={capped ? `By cashier · latest ${SALE_CAP} sales` : 'By cashier'}>
           {stats.cashiers.map(([name, c]) => (
             <div key={name} className="flex justify-between py-1 text-sm">
               <span>
@@ -271,6 +345,11 @@ export default function Reports({ products }) {
       )}
 
       <Section title={`All transactions (${allSales.length + expenses.length})`}>
+        {capped && (
+          <p className="mb-2 text-sm text-brand-900/60">
+            Showing the latest {SALE_CAP} sales. Pick a shorter range to see older ones. Totals above count every sale.
+          </p>
+        )}
         <div className="no-scrollbar -mx-1 mb-2 flex gap-2 overflow-x-auto px-1">
           {[
             ['all', `All · ${allSales.length + expenses.length}`],

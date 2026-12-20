@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useId, useRef, useState } from 'react'
 
 const cx = (...c) => c.filter(Boolean).join(' ')
 
@@ -7,12 +7,12 @@ export function Button({ variant = 'primary', size = 'md', className, ...props }
     'inline-flex items-center justify-center gap-2 rounded-xl font-semibold transition-colors active:opacity-80 disabled:opacity-40 disabled:pointer-events-none'
   const sizes = { sm: 'px-3 py-1.5 text-sm', md: 'px-4 py-2.5', lg: 'px-5 py-3.5 text-base' }
   const variants = {
-    primary: 'bg-brand-700 text-[#0f1512] hover:bg-[#34c486]',
+    primary: 'bg-brand-700 text-on-accent hover:bg-accent-hover',
     secondary: 'bg-tint-100 text-brand-800 hover:bg-tint-200',
     outline: 'bg-surface text-brand-900 ring-1 ring-inset ring-brand-200 hover:bg-brand-50',
-    danger: 'bg-[#d9645a] text-white hover:bg-[#c4574e]',
+    danger: 'bg-danger text-white hover:bg-danger-hover',
     ghost: 'text-brand-700 hover:bg-brand-100',
-    success: 'bg-[#3ddc97] text-[#0f1512] hover:bg-[#34c486]',
+    success: 'bg-brand-700 text-on-accent hover:bg-accent-hover',
   }
   return <button className={cx(base, sizes[size], variants[variant], className)} {...props} />
 }
@@ -39,39 +39,86 @@ export function Select({ children, ...props }) {
   )
 }
 
-/** Bottom sheet on phones, centered dialog on larger screens. */
+const FOCUSABLE =
+  'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+
+/** Bottom sheet on phones, centered dialog on larger screens. Takes focus while
+    open, keeps Tab inside, and hands focus back to what opened it. */
 export function Modal({ open, onClose, title, children, footer, wide }) {
+  const panel = useRef(null)
+  const closeRef = useRef(onClose)
+  closeRef.current = onClose
+  const titleId = useId()
+
   useEffect(() => {
     if (!open) return
-    const onKey = (e) => e.key === 'Escape' && onClose?.()
+    const opener = document.activeElement
+    const el = panel.current
+    // Keep a field that asked for autofocus; otherwise focus the dialog itself, so
+    // screen readers announce it and Enter can't trigger a button by accident.
+    if (el && !el.contains(document.activeElement)) el.focus({ preventScroll: true })
+    const onKey = (e) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation()
+        closeRef.current?.()
+        return
+      }
+      if (e.key !== 'Tab' || !el) return
+      const items = [...el.querySelectorAll(FOCUSABLE)].filter((n) => n.offsetParent !== null)
+      if (!items.length) return
+      const first = items[0]
+      const last = items[items.length - 1]
+      if (e.shiftKey && (document.activeElement === first || !el.contains(document.activeElement))) {
+        e.preventDefault()
+        last.focus()
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault()
+        first.focus()
+      }
+    }
     window.addEventListener('keydown', onKey)
+    const prevOverflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
     return () => {
       window.removeEventListener('keydown', onKey)
-      document.body.style.overflow = ''
+      document.body.style.overflow = prevOverflow
+      if (opener && opener.isConnected && typeof opener.focus === 'function') opener.focus({ preventScroll: true })
     }
-  }, [open, onClose])
+  }, [open])
 
   if (!open) return null
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 sm:items-center" onClick={onClose}>
       <div
+        ref={panel}
         role="dialog"
         aria-modal="true"
+        aria-labelledby={titleId}
+        tabIndex={-1}
         className={cx(
-          'animate-sheet flex max-h-[92dvh] w-full flex-col rounded-t-[1.75rem] bg-surface sm:rounded-3xl',
+          'animate-sheet flex max-h-[92dvh] w-full flex-col rounded-t-[1.75rem] bg-surface outline-none sm:rounded-3xl',
           wide ? 'sm:max-w-2xl' : 'sm:max-w-md',
         )}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mx-auto mt-2.5 h-1 w-10 rounded-full bg-brand-200 sm:hidden" />
-        <div className="flex items-center justify-between px-5 pb-2 pt-3">
-          <h2 className="text-lg font-semibold tracking-tight text-brand-900">{title}</h2>
-          <button onClick={onClose} className="rounded-full bg-brand-100 p-1.5 text-brand-900/60 hover:bg-brand-200" aria-label="Close">
-            <Icon name="x" />
+        <div className="flex items-center justify-between gap-3 pb-1 pl-5 pr-3 pt-2">
+          <h2 id={titleId} className="text-lg font-semibold tracking-tight text-brand-900">
+            {title}
+          </h2>
+          <button
+            onClick={onClose}
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-brand-900/70 hover:bg-brand-100"
+            aria-label="Close"
+          >
+            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-brand-100">
+              <Icon name="x" size={18} />
+            </span>
           </button>
         </div>
-        <div className="flex-1 overflow-y-auto px-5 py-3">{children}</div>
+        <div className="flex-1 overflow-y-auto px-5 py-3">
+          {children}
+        </div>
         {footer && <div className="pb-safe border-t border-brand-200/70 px-5 pt-3">{footer}</div>}
       </div>
     </div>
@@ -127,6 +174,7 @@ const ICONS = {
   users: 'M17 20h5v-2a3 3 0 0 0-5.4-1.9M17 20H7m10 0v-2c0-.7-.1-1.3-.4-1.9M7 20H2v-2a3 3 0 0 1 5.4-1.9M7 20v-2c0-.7.1-1.3.4-1.9m0 0a5 5 0 0 1 9.2 0M15 7a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z',
   chart: 'M9 19v-6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2a2 2 0 0 0 2-2Zm0 0V9a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v10m-6 0a2 2 0 0 0 2 2h2a2 2 0 0 0 2-2m0 0V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-2a2 2 0 0 1-2-2Z',
   cog: 'M10.3 4.3c.4-1.8 3-1.8 3.4 0a1.7 1.7 0 0 0 2.6 1c1.5-.9 3.3.8 2.4 2.4a1.7 1.7 0 0 0 1 2.6c1.8.4 1.8 3 0 3.4a1.7 1.7 0 0 0-1 2.6c.9 1.5-.8 3.3-2.4 2.4a1.7 1.7 0 0 0-2.6 1c-.4 1.8-3 1.8-3.4 0a1.7 1.7 0 0 0-2.6-1c-1.5.9-3.3-.8-2.4-2.4a1.7 1.7 0 0 0-1-2.6c-1.8-.4-1.8-3 0-3.4a1.7 1.7 0 0 0 1-2.6c-.9-1.5.8-3.3 2.4-2.4 1 .6 2.3.1 2.6-1ZM15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z',
+  more: 'M5 12h.01M12 12h.01M19 12h.01M6 12a1 1 0 1 1-2 0 1 1 0 0 1 2 0Zm7 0a1 1 0 1 1-2 0 1 1 0 0 1 2 0Zm7 0a1 1 0 1 1-2 0 1 1 0 0 1 2 0Z',
   plus: 'M12 4v16m8-8H4',
   minus: 'M20 12H4',
   x: 'M6 18 18 6M6 6l12 12',
@@ -183,13 +231,18 @@ export function ToastProvider({ children }) {
   return (
     <ToastCtx.Provider value={push}>
       {children}
-      <div className="pointer-events-none fixed inset-x-0 top-3 z-[60] flex flex-col items-center gap-2 px-4">
+      <div
+        className="pointer-events-none fixed inset-x-0 top-3 z-[60] flex flex-col items-center gap-2 px-4"
+        role="status"
+        aria-live="polite"
+      >
         {toasts.map((t) => (
           <div
             key={t.id}
+            role={t.tone === 'error' ? 'alert' : undefined}
             className={cx(
               'animate-sheet pointer-events-auto max-w-sm rounded-xl px-4 py-2.5 text-sm font-medium',
-              t.tone === 'error' ? 'bg-[#d9645a] text-white' : 'bg-[#2e3038] text-white ring-1 ring-white/10',
+              t.tone === 'error' ? 'bg-danger text-white' : 'bg-toast text-white ring-1 ring-white/10',
             )}
           >
             {t.message}
@@ -324,7 +377,7 @@ export function CategoryBar({ categories, items, active, onChange, allLabel = 'A
         <span className={cx('line-clamp-2 text-[12px] font-semibold leading-tight', on ? 'text-brand-700' : 'text-brand-900')}>
           {label}
         </span>
-        <span className={cx('text-[11px] leading-none', on ? 'text-brand-700/80' : 'text-brand-900/45')}>
+        <span className={cx('text-[11px] leading-none', on ? 'text-brand-700/80' : 'text-brand-900/60')}>
           {count} {count === 1 ? 'item' : 'items'}
         </span>
       </button>

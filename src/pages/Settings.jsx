@@ -129,7 +129,7 @@ function Staff() {
                 <p
                   className={cx(
                     'truncate font-semibold',
-                    !u.active && !u.requested && 'text-brand-900/40 line-through',
+                    !u.active && !u.requested && 'text-brand-900/55 line-through',
                   )}
                 >
                   {u.name}
@@ -386,7 +386,7 @@ function Account() {
           <Icon name="logout" size={18} /> Sign out
         </Button>
       </div>
-      <p className="mt-4 text-center text-xs text-brand-900/40">JacqueNgel POS v1.0</p>
+      <p className="mt-4 text-center text-xs text-brand-900/55">JacqueNgel POS v1.0</p>
     </Section>
   )
 }

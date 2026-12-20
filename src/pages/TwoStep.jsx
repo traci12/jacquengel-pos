@@ -8,7 +8,6 @@ import {
   sendEmailVerification,
   signOut,
 } from 'firebase/auth'
-import QRCode from 'qrcode'
 import { auth } from '../firebase'
 import { Button, Field, Icon, Input } from '../components/ui'
 
@@ -100,6 +99,7 @@ export function TwoStepSetup({ user, onCancel, required }) {
       const session = await multiFactor(user).getSession()
       const s = await TotpMultiFactorGenerator.generateSecret(session)
       setSecret(s)
+      const { default: QRCode } = await import('qrcode')
       setQr(await QRCode.toDataURL(s.generateQrCodeUrl(user.email, ISSUER), { margin: 1, width: 220 }))
       setStep('scan')
     })

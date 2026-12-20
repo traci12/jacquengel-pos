@@ -32,7 +32,7 @@ export default function Login() {
 
   return (
     <div className="flex min-h-full flex-col items-center justify-center bg-brand-50 px-5 py-10">
-      <img src="/logo-512.png" alt="JacqueNgel" className="mb-6 h-32 w-32 drop-" />
+      <img src="/logo-512.png" alt="JacqueNgel" className="mb-6 h-32 w-32" />
       <div className="w-full max-w-sm rounded-3xl bg-surface p-6 ring-1 ring-brand-200/70">
         {setup.loading ? (
           <p className="py-8 text-center text-brand-900/60">Loading…</p>
@@ -42,7 +42,7 @@ export default function Login() {
           <SignInForm />
         )}
       </div>
-      <p className="mt-6 text-xs text-brand-900/40">JacqueNgel Café POS</p>
+      <p className="mt-6 text-xs text-brand-900/55">JacqueNgel Café POS</p>
     </div>
   )
 }

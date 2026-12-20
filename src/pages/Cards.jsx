@@ -113,7 +113,7 @@ export default function Cards() {
             onClick={() => setFilter(id)}
             className={cx(
               'rounded-full px-3 py-1.5 text-sm font-semibold ring-1',
-              filter === id ? 'bg-brand-700 text-[#0f1512] ring-brand-700' : 'bg-surface text-brand-800 ring-brand-200',
+              filter === id ? 'bg-brand-700 text-on-accent ring-brand-700' : 'bg-surface text-brand-800 ring-brand-200',
             )}
           >
             {label}
@@ -145,7 +145,7 @@ export default function Cards() {
               <li key={c.id} className="flex items-center gap-3 px-4 py-3">
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">
-                    <span className={cx('font-mono font-semibold tracking-wide', !active && 'text-brand-900/45')}>
+                    <span className={cx('font-mono font-semibold tracking-wide', !active && 'text-brand-900/60')}>
                       {formatRewardCode(c.id)}
                     </span>
                     <Badge tone={active ? 'ok' : 'out'}>{active ? 'Active' : 'Inactive'}</Badge>

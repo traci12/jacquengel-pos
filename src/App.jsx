@@ -1,18 +1,26 @@
-import { useEffect, useMemo, useState } from 'react'
+import { Suspense, lazy, useEffect, useMemo, useState } from 'react'
 import { onAuthStateChanged, signOut } from 'firebase/auth'
 import { collection, doc, orderBy, query, serverTimestamp, setDoc } from 'firebase/firestore'
 import { auth, db } from './firebase'
 import { SessionContext, useLive } from './lib/data'
-import { Button, Icon, cx } from './components/ui'
+import { Button, Icon, Modal, cx } from './components/ui'
 import Login from './pages/Login'
 import { TwoStepGate, usedSecondFactor } from './pages/TwoStep'
 import AuthAction from './pages/AuthAction'
 import Sell from './pages/Sell'
-import Expenses from './pages/Expenses'
-import Inventory from './pages/Inventory'
-import Reports from './pages/Reports'
-import Cards from './pages/Cards'
-import Settings from './pages/Settings'
+// Sell loads with the app; the other pages download the first time they are opened.
+const pages = {
+  inventory: () => import('./pages/Inventory'),
+  settings: () => import('./pages/Settings'),
+  reports: () => import('./pages/Reports'),
+  expenses: () => import('./pages/Expenses'),
+  cards: () => import('./pages/Cards'),
+}
+const Inventory = lazy(pages.inventory)
+const Reports = lazy(pages.reports)
+const Expenses = lazy(pages.expenses)
+const Cards = lazy(pages.cards)
+const Settings = lazy(pages.settings)
 
 function useOnline() {
   const [online, setOnline] = useState(navigator.onLine)
@@ -144,6 +152,14 @@ function Shell({ user, profile }) {
     return tabs.some((t) => t.id === saved) ? saved : 'sell'
   })
   useEffect(() => sessionStorage.setItem('tab', tab), [tab])
+  // Fetch the other pages a few seconds after start, so the offline cache has them
+  // before the signal drops.
+  useEffect(() => {
+    const t = setTimeout(() => {
+      for (const t2 of tabs) pages[t2.id]?.().catch(() => {})
+    }, 4000)
+    return () => clearTimeout(t)
+  }, [tabs])
   // Laptop/tablet side menu: icons only, or icons with labels.
   const [navWide, setNavWide] = useState(() => localStorage.getItem('navWide') === '1')
   useEffect(() => localStorage.setItem('navWide', navWide ? '1' : '0'), [navWide])
@@ -171,11 +187,13 @@ function Shell({ user, profile }) {
 
         <main className="flex-1 pb-24 lg:pb-6">
           {tab === 'sell' && <Sell products={products} />}
-          {tab === 'inventory' && <Inventory products={products} />}
-          {tab === 'reports' && isOwner && <Reports products={products.data || []} />}
-          {tab === 'expenses' && isOwner && <Expenses />}
-          {tab === 'cards' && isOwner && <Cards />}
-          {tab === 'settings' && <Settings />}
+          <Suspense fallback={<p className="py-16 text-center text-sm text-brand-900/60">Loading…</p>}>
+            {tab === 'inventory' && <Inventory products={products} />}
+            {tab === 'reports' && isOwner && <Reports products={products.data || []} />}
+            {tab === 'expenses' && isOwner && <Expenses />}
+            {tab === 'cards' && isOwner && <Cards />}
+            {tab === 'settings' && <Settings />}
+          </Suspense>
         </main>
 
         {/* Laptop / tablet landscape: dark floating side menu */}
@@ -185,7 +203,7 @@ function Shell({ user, profile }) {
             navWide ? 'w-[212px]' : 'w-[80px]',
           )}
         >
-          <nav className="flex flex-1 flex-col gap-1 overflow-y-auto rounded-[28px] bg-[#1b1c21] px-3 py-5 shadow-lg">
+          <nav className="flex flex-1 flex-col gap-1 overflow-y-auto rounded-[28px] bg-surface px-3 py-5 shadow-lg">
             <div
               className={cx('mb-4 flex items-center gap-3', navWide ? 'px-1' : 'justify-center')}
               title={navWide ? undefined : `${storeName} · ${profile.name}, ${isOwner ? 'owner' : 'cashier'}`}
@@ -193,7 +211,7 @@ function Shell({ user, profile }) {
               <span className="relative shrink-0">
                 <img src="/logo-192.png" alt="" className="h-11 w-11" />
                 {!online && (
-                  <span className="absolute -right-0.5 -top-0.5 h-3 w-3 rounded-full bg-amber-400 ring-2 ring-[#1b1c21]" title="Offline" />
+                  <span className="absolute -right-0.5 -top-0.5 h-3 w-3 rounded-full bg-amber-400 ring-2 ring-surface" title="Offline" />
                 )}
               </span>
               {navWide && (
@@ -217,7 +235,7 @@ function Shell({ user, profile }) {
                   className={cx(
                     'flex items-center gap-3.5 rounded-2xl py-3.5 text-[15px] font-medium transition-colors',
                     navWide ? 'px-4' : 'justify-center',
-                    on ? 'bg-white/[0.06] text-[#3ddc97]' : 'text-white/90 hover:bg-white/[0.04]',
+                    on ? 'bg-white/[0.06] text-brand-700' : 'text-white/90 hover:bg-white/[0.04]',
                   )}
                 >
                   <Icon name={t.icon} size={22} />
@@ -230,7 +248,7 @@ function Shell({ user, profile }) {
             onClick={() => setNavWide((v) => !v)}
             aria-label={navWide ? 'Show icons only' : 'Show menu names'}
             className={cx(
-              'flex items-center gap-3.5 rounded-[24px] bg-[#1b1c21] py-6 text-[15px] font-medium text-white shadow-lg hover:bg-[#25262c]',
+              'flex items-center gap-3.5 rounded-[24px] bg-surface py-6 text-[15px] font-medium text-white shadow-lg hover:bg-brand-100',
               navWide ? 'px-7' : 'justify-center',
             )}
           >
@@ -239,27 +257,65 @@ function Shell({ user, profile }) {
           </button>
         </aside>
 
-        <nav className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-brand-200/70 bg-surface/95 backdrop-blur lg:hidden">
-          <div className="mx-auto flex max-w-3xl">
-            {tabs.map((t) => (
-              <button
-                key={t.id}
-                onClick={() => setTab(t.id)}
-                aria-current={tab === t.id ? 'page' : undefined}
-                className={cx(
-                  'flex flex-1 flex-col items-center gap-0.5 pt-2 text-[11px] font-medium',
-                  tab === t.id ? 'text-brand-700' : 'text-brand-900/45',
-                )}
-              >
-                <span className={cx('rounded-full px-4 py-1 transition-colors', tab === t.id && 'bg-tint-100')}>
-                  <Icon name={t.icon} size={22} />
-                </span>
-                {t.label}
-              </button>
-            ))}
-          </div>
-        </nav>
+        <PhoneNav tabs={tabs} tab={tab} setTab={setTab} />
       </div>
     </SessionContext.Provider>
+  )
+}
+
+/** Phone bottom bar: at most five slots. Extra tabs go under "More". */
+function PhoneNav({ tabs, tab, setTab }) {
+  const [moreOpen, setMoreOpen] = useState(false)
+  const main = tabs.length > 5 ? tabs.slice(0, 4) : tabs
+  const extra = tabs.length > 5 ? tabs.slice(4) : []
+  const inExtra = extra.some((t) => t.id === tab)
+  const slot = (key, label, icon, on, onClick, extraProps = {}) => (
+    <button
+      key={key}
+      onClick={onClick}
+      className={cx(
+        'flex min-h-14 flex-1 flex-col items-center gap-0.5 pt-2 text-[11px] font-medium',
+        on ? 'text-brand-700' : 'text-brand-900/60',
+      )}
+      {...extraProps}
+    >
+      <span className={cx('rounded-full px-4 py-1 transition-colors', on && 'bg-tint-100')}>
+        <Icon name={icon} size={22} />
+      </span>
+      {label}
+    </button>
+  )
+  return (
+    <nav className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-brand-200/70 bg-surface/95 backdrop-blur lg:hidden">
+      <div className="mx-auto flex max-w-3xl">
+        {main.map((t) => slot(t.id, t.label, t.icon, tab === t.id, () => setTab(t.id), { 'aria-current': tab === t.id ? 'page' : undefined }))}
+        {extra.length > 0 &&
+          slot('more', inExtra ? extra.find((t) => t.id === tab).label : 'More', inExtra ? extra.find((t) => t.id === tab).icon : 'more', inExtra, () => setMoreOpen(true), {
+            'aria-haspopup': 'dialog',
+            'aria-expanded': moreOpen,
+          })}
+      </div>
+      <Modal open={moreOpen} onClose={() => setMoreOpen(false)} title="More">
+        <div className="space-y-2 pb-3">
+          {extra.map((t) => (
+            <button
+              key={t.id}
+              onClick={() => {
+                setTab(t.id)
+                setMoreOpen(false)
+              }}
+              aria-current={tab === t.id ? 'page' : undefined}
+              className={cx(
+                'flex min-h-14 w-full items-center gap-3.5 rounded-2xl px-4 text-left font-medium ring-1',
+                tab === t.id ? 'bg-tint-100 text-brand-700 ring-tint-200' : 'bg-brand-50 text-brand-900 ring-brand-200/70 hover:bg-brand-100',
+              )}
+            >
+              <Icon name={t.icon} size={22} />
+              {t.label}
+            </button>
+          ))}
+        </div>
+      </Modal>
+    </nav>
   )
 }

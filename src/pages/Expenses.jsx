@@ -5,6 +5,7 @@ import { useLive, useSession } from '../lib/data'
 import { EXPENSE_CATEGORIES, PAYMENT_METHODS, categoryLabel, deleteExpense, saveExpense } from '../lib/expenses'
 import { RANGES, inRange, resolveRange } from '../lib/ranges'
 import { dayKey, fmtDay, peso, r2 } from '../lib/format'
+import KindBars from '../components/KindBars'
 import { Button, Empty, Field, Icon, Input, Modal, SearchBox, Select, cx, useConfirm, useToast } from '../components/ui'
 
 const EXPENSE_RANGES = RANGES.filter((r) => ['today', '7d', 'month', 'lastMonth', 'year', 'all'].includes(r.id))
@@ -71,23 +72,8 @@ export default function Expenses() {
         <p className="text-xs font-medium text-brand-900/55">Total spent · {range.label}</p>
         <p className="text-3xl font-semibold tabular-nums">{peso(total)}</p>
         {byCat.length > 0 && (
-          <div className="mt-3 space-y-1.5">
-            {byCat.map((c) => (
-              <button
-                key={c.id}
-                onClick={() => setCat(cat === c.id ? 'all' : c.id)}
-                className={cx('flex w-full items-center gap-2 rounded-lg text-left text-sm', cat === c.id && 'bg-tint-100')}
-              >
-                <span className="w-40 shrink-0 truncate text-brand-900/70">{c.label}</span>
-                <span className="h-5 flex-1 overflow-hidden rounded-md bg-brand-100">
-                  <span className="block h-full rounded-md bg-[#e07a3f]" style={{ width: `${(c.amount / byCat[0].amount) * 100}%` }} />
-                </span>
-                <span className="w-24 shrink-0 text-right font-semibold tabular-nums">{peso(c.amount)}</span>
-                <span className="w-10 shrink-0 text-right text-xs tabular-nums text-brand-900/50">
-                  {total ? Math.round((c.amount / total) * 100) : 0}%
-                </span>
-              </button>
-            ))}
+          <div className="-mx-2 mt-3">
+            <KindBars rows={byCat} total={total} active={cat} onPick={(id) => setCat(cat === id ? 'all' : id)} />
           </div>
         )}
       </div>
@@ -249,7 +235,7 @@ export function ExpenseForm({ expense, onClose }) {
           <div className="grid grid-cols-2 gap-3">
             <Field label="Amount">
               <div className="relative">
-                <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 font-semibold text-brand-900/40">₱</span>
+                <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 font-semibold text-brand-900/55">₱</span>
                 <Input
                   type="number"
                   inputMode="decimal"
@@ -284,7 +270,7 @@ export function ExpenseForm({ expense, onClose }) {
           </div>
           {form.amount !== '' && problem && <p className="text-sm text-red-700">{problem}</p>}
           {!isNew && expense.byName && (
-            <p className="text-xs text-brand-900/45">Recorded by {expense.byName}</p>
+            <p className="text-xs text-brand-900/60">Recorded by {expense.byName}</p>
           )}
         </div>
       </Modal>

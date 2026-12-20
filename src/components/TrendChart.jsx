@@ -4,8 +4,8 @@ import { cx } from './ui'
 
 /* Two series on one peso axis. Colours checked for colour-blind separation and
    3:1 contrast on the dark card (#1b1c21); expenses also use a dashed line. */
-export const SALES_COLOR = '#27b07a'
-export const EXPENSE_COLOR = '#e07a3f'
+export const SALES_COLOR = 'var(--color-series-sales)'
+export const EXPENSE_COLOR = 'var(--color-series-expenses)'
 
 const short = (n) => {
   const a = Math.abs(n)
@@ -68,14 +68,14 @@ export default function TrendChart({ buckets }) {
     <div>
       <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-brand-900/75">
         <span className="flex items-center gap-1.5">
-          <svg width="22" height="8" aria-hidden="true"><path d="M1 4h20" stroke={SALES_COLOR} strokeWidth="2" strokeLinecap="round" /></svg>
+          <svg width="22" height="8" aria-hidden="true"><path d="M1 4h20" style={{ stroke: SALES_COLOR }} strokeWidth="2" strokeLinecap="round" /></svg>
           Sales
         </span>
         <span className="flex items-center gap-1.5">
-          <svg width="22" height="8" aria-hidden="true"><path d="M1 4h20" stroke={EXPENSE_COLOR} strokeWidth="2" strokeDasharray="5 3" strokeLinecap="round" /></svg>
+          <svg width="22" height="8" aria-hidden="true"><path d="M1 4h20" style={{ stroke: EXPENSE_COLOR }} strokeWidth="2" strokeDasharray="5 3" strokeLinecap="round" /></svg>
           Expenses
         </span>
-        <button onClick={() => setTable((t) => !t)} className="ml-auto rounded-lg px-2 py-1 text-xs font-semibold text-brand-700 hover:bg-brand-100">
+        <button onClick={() => setTable((t) => !t)} className="-mr-2 ml-auto flex h-10 items-center rounded-lg px-3 text-sm font-semibold text-brand-700 hover:bg-brand-100">
           {table ? 'Show chart' : 'Show as table'}
         </button>
       </div>
@@ -117,40 +117,40 @@ export default function TrendChart({ buckets }) {
           >
             {ticks.map((t) => (
               <g key={t}>
-                <line x1={pad.l} x2={w - pad.r} y1={y(t)} y2={y(t)} stroke="#2e3038" strokeWidth="1" />
-                <text x={pad.l - 8} y={y(t) + 4} textAnchor="end" fontSize="11" fill="#8b8e97">
+                <line x1={pad.l} x2={w - pad.r} y1={y(t)} y2={y(t)} className="stroke-brand-200" strokeWidth="1" />
+                <text x={pad.l - 8} y={y(t) + 4} textAnchor="end" fontSize="11" className="fill-brand-500">
                   {short(t)}
                 </text>
               </g>
             ))}
             {buckets.map((b, i) =>
               i % every === 0 || i === n - 1 ? (
-                <text key={b.key} x={x(i)} y={H - 8} textAnchor={n === 1 ? 'middle' : i === 0 ? 'start' : i === n - 1 ? 'end' : 'middle'} fontSize="11" fill="#8b8e97">
+                <text key={b.key} x={x(i)} y={H - 8} textAnchor={n === 1 ? 'middle' : i === 0 ? 'start' : i === n - 1 ? 'end' : 'middle'} fontSize="11" className="fill-brand-500">
                   {(i === n - 1 && i % every !== 0 && n > 2) ? '' : b.label}
                 </text>
               ) : null,
             )}
-            {hb && <line x1={x(hover)} x2={x(hover)} y1={pad.t} y2={pad.t + ih} stroke="#6f727c" strokeWidth="1" />}
-            <path d={path('expenses')} fill="none" stroke={EXPENSE_COLOR} strokeWidth="2" strokeDasharray="6 4" strokeLinejoin="round" strokeLinecap="round" />
-            <path d={path('sales')} fill="none" stroke={SALES_COLOR} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
+            {hb && <line x1={x(hover)} x2={x(hover)} y1={pad.t} y2={pad.t + ih} className="stroke-brand-400" strokeWidth="1" />}
+            <path d={path('expenses')} fill="none" style={{ stroke: EXPENSE_COLOR }} strokeWidth="2" strokeDasharray="6 4" strokeLinejoin="round" strokeLinecap="round" />
+            <path d={path('sales')} fill="none" style={{ stroke: SALES_COLOR }} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
             {n === 1 && (
               <>
-                <circle cx={x(0)} cy={y(last.sales)} r="4" fill={SALES_COLOR} stroke="#1b1c21" strokeWidth="2" />
-                <circle cx={x(0)} cy={y(last.expenses)} r="4" fill={EXPENSE_COLOR} stroke="#1b1c21" strokeWidth="2" />
+                <circle cx={x(0)} cy={y(last.sales)} r="4" style={{ fill: SALES_COLOR }} className="stroke-surface" strokeWidth="2" />
+                <circle cx={x(0)} cy={y(last.expenses)} r="4" style={{ fill: EXPENSE_COLOR }} className="stroke-surface" strokeWidth="2" />
               </>
             )}
             {hb && (
               <>
-                <circle cx={x(hover)} cy={y(hb.expenses)} r="5" fill={EXPENSE_COLOR} stroke="#1b1c21" strokeWidth="2" />
-                <circle cx={x(hover)} cy={y(hb.sales)} r="5" fill={SALES_COLOR} stroke="#1b1c21" strokeWidth="2" />
+                <circle cx={x(hover)} cy={y(hb.expenses)} r="5" style={{ fill: EXPENSE_COLOR }} className="stroke-surface" strokeWidth="2" />
+                <circle cx={x(hover)} cy={y(hb.sales)} r="5" style={{ fill: SALES_COLOR }} className="stroke-surface" strokeWidth="2" />
               </>
             )}
-            <text x={x(n - 1) + 8} y={ys + 4} fontSize="12" fontWeight="600" fill="#f2f3f5">Sales</text>
-            <text x={x(n - 1) + 8} y={ye + 4} fontSize="12" fontWeight="600" fill="#f2f3f5">Expenses</text>
+            <text x={x(n - 1) + 8} y={ys + 4} fontSize="12" fontWeight="600" className="fill-brand-900">Sales</text>
+            <text x={x(n - 1) + 8} y={ye + 4} fontSize="12" fontWeight="600" className="fill-brand-900">Expenses</text>
           </svg>
           {hb && (
             <div
-              className="pointer-events-none absolute top-1 z-10 w-44 rounded-xl bg-[#2e3038] px-3 py-2 text-xs shadow-lg ring-1 ring-white/10"
+              className="pointer-events-none absolute top-1 z-10 w-44 rounded-xl bg-toast px-3 py-2 text-xs shadow-lg ring-1 ring-white/10"
               style={{
                 left: `${Math.min(Math.max(((x(hover) / w) * 100), 0), 100)}%`,
                 transform: x(hover) > w / 2 ? 'translateX(calc(-100% - 10px))' : 'translateX(10px)',

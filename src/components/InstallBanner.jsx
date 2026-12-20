@@ -64,7 +64,7 @@ export default function InstallBanner() {
             <p className="font-semibold leading-tight text-brand-900">Install JacqueNgel POS</p>
             <p className="text-xs text-brand-900/60">Opens like an app from your home screen, even offline.</p>
           </div>
-          <button onClick={dismiss} className="rounded-full p-1.5 text-brand-400 hover:bg-brand-50" aria-label="Not now">
+          <button onClick={dismiss} className="-m-1.5 flex h-11 w-11 items-center justify-center rounded-full text-brand-500 hover:bg-brand-50" aria-label="Not now">
             <Icon name="x" size={18} />
           </button>
         </div>

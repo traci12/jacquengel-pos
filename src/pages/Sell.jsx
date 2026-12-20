@@ -260,7 +260,7 @@ export default function Sell({ products }) {
             <span
               className={cx(
                 'rounded-full px-2 py-0.5 text-xs font-bold tabular-nums',
-                orders.length ? 'bg-brand-700 text-[#0f1512]' : 'bg-brand-100 text-brand-900/60',
+                orders.length ? 'bg-brand-700 text-on-accent' : 'bg-brand-100 text-brand-900/60',
               )}
             >
               {orders.length}
@@ -274,7 +274,7 @@ export default function Sell({ products }) {
               Editing <b>{current.name}</b>
               {dirty ? ' · unsaved changes' : ''}
             </span>
-            <button onClick={newSale} className="shrink-0 rounded-lg px-2 py-1 text-xs font-semibold hover:bg-tint-200">
+            <button onClick={newSale} className="-my-1.5 flex h-10 shrink-0 items-center rounded-lg px-3 text-sm font-semibold hover:bg-tint-200">
               New sale
             </button>
           </div>
@@ -335,7 +335,7 @@ export default function Sell({ products }) {
           <div className="mx-auto max-w-3xl">
             <button
               onClick={() => setCheckoutOpen(true)}
-              className="flex w-full items-center gap-3 rounded-2xl bg-brand-700 px-4 py-3.5 text-[#0f1512] ring-4 ring-brand-50 active:opacity-90"
+              className="flex w-full items-center gap-3 rounded-2xl bg-brand-700 px-4 py-3.5 text-on-accent ring-4 ring-brand-50 active:opacity-90"
             >
               <span className="rounded-full bg-surface/15 px-2.5 py-0.5 text-sm font-semibold">{count}</span>
               <span className="min-w-0 flex-1 truncate text-left font-semibold">
@@ -434,7 +434,7 @@ function ProductTile({ p, inCart, onAdd, onRemove }) {
       )}
     >
       {inCart > 0 && (
-        <span className="absolute -right-1.5 -top-1.5 flex h-7 min-w-7 items-center justify-center rounded-full bg-brand-700 px-1.5 text-sm font-semibold text-[#0f1512] ring-2 ring-brand-50">
+        <span className="absolute -right-1.5 -top-1.5 flex h-7 min-w-7 items-center justify-center rounded-full bg-brand-700 px-1.5 text-sm font-semibold text-on-accent ring-2 ring-brand-50">
           {inCart}
         </span>
       )}
@@ -524,7 +524,7 @@ function Checkout({ open, inline, onClose, lines, total: gross, onAdd, onClear, 
   const quick = [...new Set([total, 20, 50, 100, 200, 500, 1000].filter((v) => v >= total))].slice(0, 5)
 
   const itemCount = lines.reduce((s, l) => s + l.qty, 0)
-  const label = (t) => <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-brand-900/45">{t}</p>
+  const label = (t) => <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-brand-900/60">{t}</p>
 
   const footer = (
     <div className="space-y-3 pb-2">
@@ -590,8 +590,8 @@ function Checkout({ open, inline, onClose, lines, total: gross, onAdd, onClear, 
       <section className="space-y-2">
         <div className="flex items-center justify-between">
           {label(`Order · ${itemCount} ${itemCount === 1 ? 'item' : 'items'}`)}
-          <button onClick={onClear} className="flex items-center gap-1 rounded-full px-2 py-1 text-xs font-semibold text-red-600 hover:bg-red-50">
-            <Icon name="trash" size={14} /> Clear
+          <button onClick={onClear} className="-mr-2 flex h-10 items-center gap-1.5 rounded-full px-3 text-sm font-semibold text-red-600 hover:bg-red-50">
+            <Icon name="trash" size={16} /> Clear
           </button>
         </div>
         {lines.map(({ product, qty }) => (
@@ -603,14 +603,14 @@ function Checkout({ open, inline, onClose, lines, total: gross, onAdd, onClear, 
               <div className="mt-1.5 inline-flex items-center rounded-full bg-brand-100 ring-1 ring-brand-200">
                 <button
                   onClick={() => onAdd(product, -1)}
-                  className={cx('rounded-full p-1.5', qty === 1 ? 'text-red-600' : 'text-brand-900')}
+                  className={cx('flex h-10 w-10 items-center justify-center rounded-full', qty === 1 ? 'text-red-600' : 'text-brand-900')}
                   aria-label={qty === 1 ? `Remove ${product.name}` : 'One less'}
                 >
-                  <Icon name={qty === 1 ? 'trash' : 'minus'} size={15} />
+                  <Icon name={qty === 1 ? 'trash' : 'minus'} size={17} />
                 </button>
                 <span className="min-w-7 text-center text-sm font-bold tabular-nums">{qty}</span>
-                <button onClick={() => onAdd(product, 1)} className="rounded-full p-1.5 text-brand-700" aria-label="One more">
-                  <Icon name="plus" size={15} />
+                <button onClick={() => onAdd(product, 1)} className="flex h-10 w-10 items-center justify-center rounded-full text-brand-700" aria-label="One more">
+                  <Icon name="plus" size={17} />
                 </button>
               </div>
             </div>
@@ -698,7 +698,7 @@ function Checkout({ open, inline, onClose, lines, total: gross, onAdd, onClear, 
       <section className="space-y-2">
         {label('Cash received')}
         <div className="relative">
-          <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-lg font-semibold text-brand-900/40">₱</span>
+          <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-lg font-semibold text-brand-900/55">₱</span>
           <Input
             type="number"
             inputMode="decimal"
@@ -737,7 +737,7 @@ function Checkout({ open, inline, onClose, lines, total: gross, onAdd, onClear, 
           {orderName ? (
             <button onClick={onRename} className="flex min-w-0 items-center gap-1.5 text-left" title="Rename order">
               <h2 className="truncate text-lg font-semibold tracking-tight">{orderName}</h2>
-              <Icon name="edit" size={15} className="shrink-0 text-brand-900/45" />
+              <Icon name="edit" size={15} className="shrink-0 text-brand-900/60" />
             </button>
           ) : (
             <h2 className="text-lg font-semibold tracking-tight">Current sale</h2>
@@ -909,13 +909,13 @@ function OpenOrders({ open, onClose, orders, byId, currentId, onOpen, onCancel, 
                   <div className="min-w-0">
                     <p className="truncate font-semibold text-brand-900">
                       {o.name}
-                      {on && <span className="ml-2 rounded-full bg-brand-700 px-2 py-0.5 text-[11px] font-bold text-[#0f1512]">Open here</span>}
+                      {on && <span className="ml-2 rounded-full bg-brand-700 px-2 py-0.5 text-[11px] font-bold text-on-accent">Open here</span>}
                     </p>
                     <p className="mt-0.5 line-clamp-2 text-sm text-brand-900/65">
                       {summary}
                       {entries.length > 3 ? ` +${entries.length - 3} more` : ''}
                     </p>
-                    <p className="mt-1 text-xs text-brand-900/45">
+                    <p className="mt-1 text-xs text-brand-900/60">
                       {o.itemCount || 0} {o.itemCount === 1 ? 'item' : 'items'} · {ago(o.createdAt)}
                       {o.byName ? ` · by ${o.byName}` : ''}
                     </p>
