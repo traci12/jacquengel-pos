@@ -97,14 +97,7 @@ export default function Cards() {
         <Stat label="Points held" value={totalPoints} />
       </div>
 
-      <div className="flex items-center gap-2">
-        <div className="flex-1">
-          <SearchBox value={search} onChange={setSearch} placeholder="Search code or batch…" />
-        </div>
-        <Button onClick={() => setGenOpen(true)}>
-          <Icon name="plus" /> Generate
-        </Button>
-      </div>
+      <SearchBox value={search} onChange={setSearch} placeholder="Search code or batch…" />
 
       <div className="flex flex-wrap items-center gap-2">
         {FILTERS.map(([id, label]) => (
@@ -135,7 +128,7 @@ export default function Cards() {
         <Empty icon="wallet" title={cards.length ? 'No cards match' : 'No reward cards yet'}>
           {cards.length
             ? 'Try another search or filter.'
-            : 'Tap Generate to make cards. Only cards made here can earn or use points at checkout.'}
+            : 'Tap “Generate cards” to make cards. Only cards made here can earn or use points at checkout.'}
         </Empty>
       ) : (
         <ul className="divide-y divide-brand-100 overflow-hidden rounded-2xl bg-surface ring-1 ring-brand-200/70">
@@ -171,6 +164,13 @@ export default function Cards() {
           })}
         </ul>
       )}
+
+      <div className="h-16" />
+      <div className="fixed bottom-[84px] right-4 z-30 sm:right-[calc(50%-23rem)] lg:bottom-6 lg:right-8">
+        <Button size="lg" className="rounded-full ring-4 ring-brand-50" onClick={() => setGenOpen(true)}>
+          <Icon name="plus" /> Generate cards
+        </Button>
+      </div>
 
       <GenerateModal
         open={genOpen}

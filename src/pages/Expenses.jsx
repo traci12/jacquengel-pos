@@ -50,14 +50,9 @@ export default function Expenses() {
 
   return (
     <div className="space-y-4 px-4 pt-3 lg:mx-auto lg:max-w-4xl lg:px-6 lg:pt-5">
-      <div className="flex items-center justify-between gap-3">
-        <div>
-          <h2 className="text-xl font-semibold tracking-tight">Expenses</h2>
-          <p className="text-sm text-brand-900/55">Ingredients, services, loans and other spending</p>
-        </div>
-        <Button onClick={() => setEditing({})}>
-          <Icon name="plus" /> Add expense
-        </Button>
+      <div>
+        <h2 className="text-xl font-semibold tracking-tight">Expenses</h2>
+        <p className="text-sm text-brand-900/55">Ingredients, services, loans and other spending</p>
       </div>
 
       <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4">
@@ -135,6 +130,13 @@ export default function Expenses() {
           ))}
         </div>
       )}
+
+      <div className="h-16" />
+      <div className="fixed bottom-[84px] right-4 z-30 sm:right-[calc(50%-23rem)] lg:bottom-6 lg:right-8">
+        <Button size="lg" className="rounded-full ring-4 ring-brand-50" onClick={() => setEditing({})}>
+          <Icon name="plus" /> Add expense
+        </Button>
+      </div>
 
       <ExpenseForm expense={editing} onClose={() => setEditing(null)} />
     </div>
