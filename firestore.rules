@@ -169,6 +169,17 @@ service cloud.firestore {
         && request.resource.data.updatedBy == request.auth.uid;
     }
 
+    // Money spent: ingredients, services, loans and the like. Owner only.
+    match /expenses/{id} {
+      allow read, delete: if isOwner();
+      allow create, update: if isOwner()
+        && request.resource.data.amount is number
+        && request.resource.data.amount > 0 && request.resource.data.amount < 100000000
+        && request.resource.data.day is string && request.resource.data.day.size() == 10
+        && request.resource.data.category in ['ingredients', 'supplies', 'services', 'loan', 'rent', 'wages', 'equipment', 'other']
+        && request.resource.data.note is string && request.resource.data.note.size() <= 200;
+    }
+
     match /stockMoves/{id} {
       allow read: if isOwner();
       allow create: if isStaff() && request.resource.data.by == request.auth.uid;

@@ -8,6 +8,7 @@ import Login from './pages/Login'
 import { TwoStepGate, usedSecondFactor } from './pages/TwoStep'
 import AuthAction from './pages/AuthAction'
 import Sell from './pages/Sell'
+import Expenses from './pages/Expenses'
 import Inventory from './pages/Inventory'
 import Reports from './pages/Reports'
 import Cards from './pages/Cards'
@@ -132,6 +133,7 @@ function Shell({ user, profile }) {
         { id: 'sell', label: 'Sell', icon: 'cart' },
         { id: 'inventory', label: 'Menu Items', icon: 'box' },
         isOwner && { id: 'reports', label: 'Reports', icon: 'chart' },
+        isOwner && { id: 'expenses', label: 'Expenses', icon: 'cash' },
         isOwner && { id: 'cards', label: 'Cards', icon: 'wallet' },
         { id: 'settings', label: isOwner ? 'Settings' : 'Account', icon: 'cog' },
       ].filter(Boolean),
@@ -171,6 +173,7 @@ function Shell({ user, profile }) {
           {tab === 'sell' && <Sell products={products} />}
           {tab === 'inventory' && <Inventory products={products} />}
           {tab === 'reports' && isOwner && <Reports products={products.data || []} />}
+          {tab === 'expenses' && isOwner && <Expenses />}
           {tab === 'cards' && isOwner && <Cards />}
           {tab === 'settings' && <Settings />}
         </main>
