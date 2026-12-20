@@ -3,7 +3,7 @@ import { onAuthStateChanged, signOut } from 'firebase/auth'
 import { collection, doc, orderBy, query, serverTimestamp, setDoc } from 'firebase/firestore'
 import { auth, db } from './firebase'
 import { SessionContext, useLive } from './lib/data'
-import { Button, Icon, Modal, cx } from './components/ui'
+import { Button, Icon, cx } from './components/ui'
 import Login from './pages/Login'
 import { TwoStepGate, usedSecondFactor } from './pages/TwoStep'
 import AuthAction from './pages/AuthAction'
@@ -263,59 +263,33 @@ function Shell({ user, profile }) {
   )
 }
 
-/** Phone bottom bar: at most five slots. Extra tabs go under "More". */
+/** Bottom bar on phones and tablets. Phones show icons only (names stay for
+    screen readers and as tooltips); tablets show the names under the icons. */
 function PhoneNav({ tabs, tab, setTab }) {
-  const [moreOpen, setMoreOpen] = useState(false)
-  const main = tabs.length > 5 ? tabs.slice(0, 4) : tabs
-  const extra = tabs.length > 5 ? tabs.slice(4) : []
-  const inExtra = extra.some((t) => t.id === tab)
-  const slot = (key, label, icon, on, onClick, extraProps = {}) => (
-    <button
-      key={key}
-      onClick={onClick}
-      className={cx(
-        'flex min-h-14 flex-1 flex-col items-center gap-0.5 pt-2 text-[11px] font-medium',
-        on ? 'text-brand-700' : 'text-brand-900/60',
-      )}
-      {...extraProps}
-    >
-      <span className={cx('rounded-full px-4 py-1 transition-colors', on && 'bg-tint-100')}>
-        <Icon name={icon} size={22} />
-      </span>
-      {label}
-    </button>
-  )
   return (
     <nav className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-brand-200/70 bg-surface/95 backdrop-blur lg:hidden">
       <div className="mx-auto flex max-w-3xl">
-        {main.map((t) => slot(t.id, t.label, t.icon, tab === t.id, () => setTab(t.id), { 'aria-current': tab === t.id ? 'page' : undefined }))}
-        {extra.length > 0 &&
-          slot('more', inExtra ? extra.find((t) => t.id === tab).label : 'More', inExtra ? extra.find((t) => t.id === tab).icon : 'more', inExtra, () => setMoreOpen(true), {
-            'aria-haspopup': 'dialog',
-            'aria-expanded': moreOpen,
-          })}
-      </div>
-      <Modal open={moreOpen} onClose={() => setMoreOpen(false)} title="More">
-        <div className="space-y-2 pb-3">
-          {extra.map((t) => (
+        {tabs.map((t) => {
+          const on = tab === t.id
+          return (
             <button
               key={t.id}
-              onClick={() => {
-                setTab(t.id)
-                setMoreOpen(false)
-              }}
-              aria-current={tab === t.id ? 'page' : undefined}
+              onClick={() => setTab(t.id)}
+              aria-current={on ? 'page' : undefined}
+              title={t.label}
               className={cx(
-                'flex min-h-14 w-full items-center gap-3.5 rounded-2xl px-4 text-left font-medium ring-1',
-                tab === t.id ? 'bg-tint-100 text-brand-700 ring-tint-200' : 'bg-brand-50 text-brand-900 ring-brand-200/70 hover:bg-brand-100',
+                'flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 py-2 text-[11px] font-medium sm:justify-start',
+                on ? 'text-brand-700' : 'text-brand-900/60',
               )}
             >
-              <Icon name={t.icon} size={22} />
-              {t.label}
+              <span className={cx('rounded-full px-4 py-1.5 transition-colors sm:py-1', on && 'bg-tint-100')}>
+                <Icon name={t.icon} size={24} />
+              </span>
+              <span className="sr-only sm:not-sr-only">{t.label}</span>
             </button>
-          ))}
-        </div>
-      </Modal>
+          )
+        })}
+      </div>
     </nav>
   )
 }
