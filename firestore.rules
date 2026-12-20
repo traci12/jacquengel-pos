@@ -136,7 +136,11 @@ service cloud.firestore {
         && next.visits == resource.data.get('visits', 0) + 1;
     }
     match /rewards/{code} {
-      allow read: if isStaff();
+      // Anyone holding a card may look up that one card by its exact code (the
+      // website's "Check my points" scanner). Codes are 12 random characters, so
+      // they can't be guessed, and listing or searching cards stays staff-only.
+      allow get: if true;
+      allow list: if isStaff();
       allow create: if isOwner() && cardShapeOk()
         && request.resource.data.code == code
         && request.resource.data.points == 0;
