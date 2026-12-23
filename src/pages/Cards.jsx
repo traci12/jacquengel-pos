@@ -3,7 +3,7 @@ import JsBarcode from 'jsbarcode'
 import { collection, orderBy, query } from 'firebase/firestore'
 import { db } from '../firebase'
 import { useLive, useSession } from '../lib/data'
-import { cleanRewardCode, formatRewardCode, generateRewardCards, setRewardCardActive } from '../lib/ops'
+import { cleanRewardCode, formatRewardCode, generateRewardCards, saveRewardCardDetails, setRewardCardActive } from '../lib/ops'
 import { fmtDateTime, peso } from '../lib/format'
 import { Badge, Button, Empty, Field, Icon, Input, Modal, SearchBox, cx, useConfirm, useToast } from '../components/ui'
 
@@ -51,6 +51,9 @@ const FILTERS = [
 export default function Cards() {
   const cardsQ = useLive(query(collection(db, 'rewards'), orderBy('createdAt', 'desc')), [])
   const cards = cardsQ.data || []
+  const notesQ = useLive(collection(db, 'rewardNotes'), [])
+  const notes = useMemo(() => new Map((notesQ.data || []).map((n) => [n.id, n.note])), [notesQ.data])
+  const [managing, setManaging] = useState(null) // card code
   const [search, setSearch] = useState('')
   const [filter, setFilter] = useState('all')
   const [genOpen, setGenOpen] = useState(false)
@@ -68,9 +71,9 @@ export default function Cards() {
       if (filter === 'active' && c.active === false) return false
       if (filter === 'inactive' && c.active !== false) return false
       if (!words) return true
-      return (q && c.id.includes(q)) || (c.label || '').toLowerCase().includes(words)
+      return (q && c.id.includes(q)) || `${c.label || ''} ${notes.get(c.id) || ''}`.toLowerCase().includes(words)
     })
-  }, [cards, search, filter])
+  }, [cards, notes, search, filter])
 
   const toggle = async (card) => {
     const turnOff = card.active !== false
@@ -97,7 +100,7 @@ export default function Cards() {
         <Stat label="Points held" value={totalPoints} />
       </div>
 
-      <SearchBox value={search} onChange={setSearch} placeholder="Search code or batch…" />
+      <SearchBox value={search} onChange={setSearch} placeholder="Search code, batch or note…" />
 
       <div className="flex flex-wrap items-center gap-2">
         {FILTERS.map(([id, label]) => (
@@ -148,15 +151,19 @@ export default function Cards() {
                     {c.visits ? `${c.visits} ${c.visits === 1 ? 'visit' : 'visits'} · ${peso(c.totalSpent || 0)} spent` : 'Not used yet'}
                     {c.createdAt ? ` · made ${fmtDateTime(c.createdAt)}` : ''}
                   </p>
+                  {notes.get(c.id) && <p className="mt-0.5 line-clamp-2 text-sm text-brand-900/75">{notes.get(c.id)}</p>}
                 </div>
                 <div className="text-right">
                   <p className="text-lg font-semibold leading-tight text-brand-900">{c.points || 0}</p>
                   <p className="text-xs text-brand-900/60">+{peso(c.carry || 0)}</p>
                 </div>
-                <Button variant="ghost" size="sm" onClick={() => printCards([c.id], toast)} aria-label={`Print card ${formatRewardCode(c.id)}`}>
+                <Button variant="outline" size="sm" className="min-h-10" onClick={() => setManaging(c.id)} aria-label={`Manage card ${formatRewardCode(c.id)}`}>
+                  Manage
+                </Button>
+                <Button className="max-sm:hidden" variant="ghost" size="sm" onClick={() => printCards([c.id], toast)} aria-label={`Print card ${formatRewardCode(c.id)}`}>
                   Print
                 </Button>
-                <Button variant={active ? 'outline' : 'secondary'} size="sm" onClick={() => toggle(c)}>
+                <Button className="max-sm:hidden" variant={active ? 'outline' : 'secondary'} size="sm" onClick={() => toggle(c)}>
                   {active ? 'Deactivate' : 'Activate'}
                 </Button>
               </li>
@@ -172,6 +179,17 @@ export default function Cards() {
         </Button>
       </div>
 
+      {managing && cards.some((c) => c.id === managing) && (
+        <ManageCardModal
+          key={managing}
+          card={cards.find((c) => c.id === managing)}
+          note={notes.get(managing) || ''}
+          notesReady={!!notesQ.data}
+          batches={[...new Set(cards.map((c) => c.label).filter(Boolean))]}
+          onClose={() => setManaging(null)}
+          onToggle={toggle}
+        />
+      )}
       <GenerateModal
         open={genOpen}
         onClose={() => setGenOpen(false)}
@@ -193,6 +211,89 @@ function Stat({ label, value }) {
       <p className="text-xs text-brand-900/60">{label}</p>
       <p className="text-xl font-semibold text-brand-900">{value}</p>
     </div>
+  )
+}
+
+/** Change one card's batch name and private note; print it or turn it on or off. */
+function ManageCardModal({ card, note, notesReady, batches, onClose, onToggle }) {
+  const session = useSession()
+  const toast = useToast()
+  const [label, setLabel] = useState(card.label || '')
+  const [draft, setDraft] = useState(null) // null until edited, so a late-loading note still shows
+  const text = draft ?? note
+  const active = card.active !== false
+  const dirty = label.trim() !== (card.label || '') || text.trim() !== note
+
+  const save = () => {
+    saveRewardCardDetails({ code: card.id, label, note: text, session })
+      .catch((e) => toast(`Could not save the card: ${e.code || e.message}`, 'error'))
+    toast(`Card ${formatRewardCode(card.id)} updated.`)
+  }
+
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title={formatRewardCode(card.id)}
+      footer={
+        <div className="flex gap-2 pb-2">
+          <Button variant="outline" className="flex-1" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button
+            className="flex-1"
+            disabled={!dirty || !notesReady}
+            onClick={() => {
+              save()
+              onClose()
+            }}
+          >
+            Save
+          </Button>
+        </div>
+      }
+    >
+      <div className="space-y-4">
+        <p className="flex items-center gap-2 text-sm text-brand-900/70">
+          <Badge tone={active ? 'ok' : 'out'}>{active ? 'Active' : 'Inactive'}</Badge>
+          {card.points || 0} points · {peso(card.totalSpent || 0)} spent
+        </p>
+        <Field label="Batch name" hint="Changes this card only.">
+          <Input value={label} maxLength={60} list="batch-list" onChange={(e) => setLabel(e.target.value)} placeholder="e.g. Opening week" />
+          <datalist id="batch-list">
+            {batches.map((b) => (
+              <option key={b} value={b} />
+            ))}
+          </datalist>
+        </Field>
+        <Field label="Note" hint="Only you (the owner) can see this.">
+          <textarea
+            className="field min-h-24 resize-y"
+            maxLength={300}
+            value={text}
+            disabled={!notesReady}
+            onChange={(e) => setDraft(e.target.value)}
+            placeholder={notesReady ? 'e.g. Given to Maria, regular customer' : 'Loading…'}
+          />
+        </Field>
+        <div className="flex gap-2">
+          <Button variant="outline" className="flex-1" onClick={() => printCards([card.id], toast)}>
+            Print card
+          </Button>
+          <Button
+            variant={active ? 'outline' : 'secondary'}
+            className="flex-1"
+            onClick={() => {
+              if (dirty && notesReady) save()
+              onClose()
+              onToggle(card)
+            }}
+          >
+            {active ? 'Deactivate' : 'Activate'}
+          </Button>
+        </div>
+      </div>
+    </Modal>
   )
 }
 

@@ -84,6 +84,20 @@ export function setRewardCardActive({ code, active }) {
   return batch.commit()
 }
 
+/**
+ * Changes a card's batch name and its private note. The note lives in its own
+ * owner-only collection: the card record can be read by whoever holds the card.
+ */
+export function saveRewardCardDetails({ code, label, note, session }) {
+  const batch = writeBatch(db)
+  batch.update(doc(db, 'rewards', code), { label: label.trim().slice(0, 60), updatedAt: serverTimestamp() })
+  const noteRef = doc(db, 'rewardNotes', code)
+  const text = note.trim().slice(0, 300)
+  if (text) batch.set(noteRef, { note: text, by: session.user.uid, updatedAt: serverTimestamp() })
+  else batch.delete(noteRef)
+  return batch.commit()
+}
+
 const who = (session) => ({
   by: session.user.uid,
   byName: session.profile.name || session.user.email,

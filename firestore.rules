@@ -156,6 +156,15 @@ service cloud.firestore {
       }
     }
 
+    // The owner's private notes on cards, keyed by card code. Kept apart from the
+    // card itself because anyone holding a card can read that record.
+    match /rewardNotes/{code} {
+      allow read, delete: if isOwner();
+      allow create, update: if isOwner()
+        && request.resource.data.note is string
+        && request.resource.data.note.size() > 0 && request.resource.data.note.size() <= 300;
+    }
+
     // Orders saved without paying yet; any staff member can add, change,
     // finish (delete with the sale) or cancel them.
     match /openOrders/{id} {
