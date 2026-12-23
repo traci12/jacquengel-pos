@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import JsBarcode from 'jsbarcode'
 import { collection, orderBy, query } from 'firebase/firestore'
 import { db } from '../firebase'
@@ -47,15 +47,19 @@ const FILTERS = [
   ['inactive', 'Inactive'],
 ]
 
+const PER_PAGE = 20
+
 /** Owner page: generate reward cards to hand out, and turn cards on or off. */
 export default function Cards() {
-  const cardsQ = useLive(query(collection(db, 'rewards'), orderBy('createdAt', 'desc')), [])
+  const cardsQ = useLive(query(collection(db, 'rewards'), orderBy('createdAt', 'asc')), [])
   const cards = cardsQ.data || []
   const notesQ = useLive(collection(db, 'rewardNotes'), [])
   const notes = useMemo(() => new Map((notesQ.data || []).map((n) => [n.id, n.note])), [notesQ.data])
   const [managing, setManaging] = useState(null) // card code
   const [search, setSearch] = useState('')
   const [filter, setFilter] = useState('all')
+  const [page, setPage] = useState(1)
+  const listTop = useRef(null)
   const [genOpen, setGenOpen] = useState(false)
   const [newCodes, setNewCodes] = useState(null)
   const toast = useToast()
@@ -74,6 +78,16 @@ export default function Cards() {
       return (q && c.id.includes(q)) || `${c.label || ''} ${notes.get(c.id) || ''}`.toLowerCase().includes(words)
     })
   }, [cards, notes, search, filter])
+
+  // Clamped, so a shorter list never leaves the owner on an empty page.
+  const pages = Math.max(1, Math.ceil(shown.length / PER_PAGE))
+  const current = Math.min(page, pages)
+  const from = (current - 1) * PER_PAGE
+  const visible = shown.slice(from, from + PER_PAGE)
+  const goTo = (n) => {
+    setPage(n)
+    listTop.current?.scrollIntoView({ block: 'start' })
+  }
 
   const toggle = async (card) => {
     const turnOff = card.active !== false
@@ -100,13 +114,23 @@ export default function Cards() {
         <Stat label="Points held" value={totalPoints} />
       </div>
 
-      <SearchBox value={search} onChange={setSearch} placeholder="Search code, batch or note…" />
+      <SearchBox
+        value={search}
+        onChange={(v) => {
+          setSearch(v)
+          setPage(1)
+        }}
+        placeholder="Search code, batch or note…"
+      />
 
-      <div className="flex flex-wrap items-center gap-2">
+      <div ref={listTop} className="flex scroll-mt-20 flex-wrap items-center gap-2 lg:scroll-mt-4">
         {FILTERS.map(([id, label]) => (
           <button
             key={id}
-            onClick={() => setFilter(id)}
+            onClick={() => {
+              setFilter(id)
+              setPage(1)
+            }}
             className={cx(
               'rounded-full px-3 py-1.5 text-sm font-semibold ring-1',
               filter === id ? 'bg-brand-700 text-on-accent ring-brand-700' : 'bg-surface text-brand-800 ring-brand-200',
@@ -120,7 +144,7 @@ export default function Cards() {
             onClick={() => printCards(shown.map((c) => c.id), toast)}
             className="ml-auto rounded-full bg-surface px-3 py-1.5 text-sm font-semibold text-brand-800 ring-1 ring-brand-200"
           >
-            Print {shown.length === 1 ? 'this card' : `these ${shown.length}`}
+            Print {shown.length === 1 ? 'this card' : `all ${shown.length}`}
           </button>
         )}
       </div>
@@ -135,7 +159,7 @@ export default function Cards() {
         </Empty>
       ) : (
         <ul className="divide-y divide-brand-100 overflow-hidden rounded-2xl bg-surface ring-1 ring-brand-200/70">
-          {shown.map((c) => {
+          {visible.map((c) => {
             const active = c.active !== false
             return (
               <li key={c.id} className="flex items-center gap-3 px-4 py-3">
@@ -170,6 +194,23 @@ export default function Cards() {
             )
           })}
         </ul>
+      )}
+
+      {pages > 1 && (
+        <nav aria-label="Card pages" className="flex items-center justify-between gap-3">
+          <Button variant="outline" size="sm" className="min-h-11" disabled={current === 1} onClick={() => goTo(current - 1)}>
+            Previous
+          </Button>
+          <p className="text-center text-sm tabular-nums text-brand-900/70" aria-live="polite">
+            Page {current} of {pages}
+            <span className="block text-xs text-brand-900/60">
+              {from + 1}–{from + visible.length} of {shown.length} cards
+            </span>
+          </p>
+          <Button variant="outline" size="sm" className="min-h-11" disabled={current === pages} onClick={() => goTo(current + 1)}>
+            Next
+          </Button>
+        </nav>
       )}
 
       <div className="h-16" />
