@@ -221,6 +221,10 @@ export default function Reports({ products }) {
   const hasCounted = products.some(tracksStock)
   const loading = (salesQ.loading && !salesQ.data) || (expQ.loading && !expQ.data) || (long && !monthTotals.months && !monthTotals.error)
 
+  // Never show ₱0 for sales totals that are still loading or failed to load.
+  const noTotals = long && !monthTotals.months
+  const shown = (v) => (noTotals ? '—' : v)
+
   return (
     <div className="space-y-4 px-4 pt-3 lg:mx-auto lg:max-w-5xl lg:px-6 lg:pt-5">
       <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4">
@@ -247,23 +251,25 @@ export default function Reports({ products }) {
 
       {long && monthTotals.error && (
         <p className="rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-800">
-          Totals for this range are added up online and could not load ({monthTotals.error.code || 'no connection'}). Try again with a signal, or pick a shorter range.
+          {monthTotals.error.code === 'unavailable' || !navigator.onLine
+            ? 'Sales totals for this range need internet. Connect and try again, or pick a shorter range.'
+            : `Sales totals for this range could not load (${monthTotals.error.code || 'unknown error'}). Pick a shorter range for now.`}
         </p>
       )}
 
       <div className="grid grid-cols-2 gap-2 lg:grid-cols-3">
-        <Card label="Total sales" value={peso(stats.total)} big />
+        <Card label="Total sales" value={shown(peso(stats.total))} big />
         <Card label="Total expenses" value={peso(stats.spent)} big />
         <Card
-          label={stats.net >= 0 ? 'Net (sales − expenses)' : 'Net loss (sales − expenses)'}
-          value={peso(stats.net)}
+          label={noTotals || stats.net >= 0 ? 'Net (sales − expenses)' : 'Net loss (sales − expenses)'}
+          value={shown(peso(stats.net))}
           big
-          tone={stats.net < 0 ? 'text-red-700' : 'text-emerald-700'}
+          tone={noTotals ? undefined : stats.net < 0 ? 'text-red-700' : 'text-emerald-700'}
           className="col-span-2 lg:col-span-1"
         />
-        <Card label={`Gross profit on items, ${stats.margin}%`} value={peso(stats.profit)} />
-        <Card label="Sales transactions" value={`${stats.count}${stats.voided ? ` · ${stats.voided} void` : ''}`} />
-        <Card label="Average sale" value={peso(stats.avg)} />
+        <Card label={noTotals ? 'Gross profit on items' : `Gross profit on items, ${stats.margin}%`} value={shown(peso(stats.profit))} />
+        <Card label="Sales transactions" value={shown(`${stats.count}${stats.voided ? ` · ${stats.voided} void` : ''}`)} />
+        <Card label="Average sale" value={shown(peso(stats.avg))} />
       </div>
       {missingCost && (
         <p className="rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-800">
@@ -274,6 +280,8 @@ export default function Reports({ products }) {
       <Section title={`Sales vs expenses · ${trend.title}`}>
         {loading ? (
           <p className="text-sm text-brand-900/50">Loading…</p>
+        ) : noTotals ? (
+          <p className="text-sm text-brand-900/60">The chart needs the sales totals, which could not load.</p>
         ) : (
           <TrendChart buckets={trend.buckets} />
         )}
