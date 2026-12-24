@@ -47,7 +47,7 @@ const FILTERS = [
   ['inactive', 'Inactive'],
 ]
 
-const PER_PAGE = 20
+const PER_PAGE = 10
 
 /** Owner page: generate reward cards to hand out, and turn cards on or off. */
 export default function Cards() {
